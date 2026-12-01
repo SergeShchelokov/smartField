@@ -156,13 +156,15 @@ function dismissSuccess() {
               <template v-if="deleteInActionPanel">
                 <Button.Root class="delete-action" @click="deleteOpen = true">
                   <img :src="actionDeleteIcon" alt="" />
-                  Удалить ({{ selectedCount }})
+                  Удалить
                 </Button.Root>
                 <span class="action-divider" aria-hidden="true"><img :src="actionDivider" alt="" /></span>
               </template>
               <Button.Root class="assign-action" @click="assignmentOpen = true">Назначить культуру</Button.Root>
               <span v-if="deleteInActionPanel" class="action-divider" aria-hidden="true"><img :src="actionDivider" alt="" /></span>
-              <span class="action-selection-count" aria-live="polite">Выбрано полей: {{ selectedCount }}</span>
+              <span class="action-selection-count" aria-live="polite">
+                Выбрано полей: <span>{{ selectedCount }}</span>
+              </span>
               <Button.Root class="icon-button" aria-label="Сбросить выбор" @click="store.selectedIds = []">
                 <img :src="clearSelectionIcon" alt="" />
               </Button.Root>

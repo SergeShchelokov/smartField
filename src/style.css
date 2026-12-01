@@ -243,6 +243,7 @@ tbody th { font-weight: 400; }
   backdrop-filter: blur(3.95px);
 }
 .action-panel-with-delete .action-selection-count { border-left: 0; }
+.action-panel-with-delete .action-selection-count > span { color: #dcd8d8; }
 .delete-action {
   display: inline-flex;
   align-items: center;
