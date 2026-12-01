@@ -30,7 +30,7 @@ const fieldTabs = [
   { value: 'fields', label: 'Список полей' },
   { value: 'fields-2', label: 'Список полей 2' },
 ]
-const activeTab = shallowRef('fields')
+const activeTab = toRef(store, 'activeTab')
 const compactTabs = useMediaQuery('(max-width: 900px)')
 const deleteInActionPanel = toRef(() => activeTab.value === 'fields-2')
 const selectedCount = toRef(() => store.selectedIds.length)
@@ -109,7 +109,7 @@ function dismissSuccess() {
             </div>
           </div>
 
-          <Checkbox.Group v-model="store.selectedIds" class="table-scroll">
+          <Checkbox.Group v-model="store.selectedIdsByTab[activeTab]" class="table-scroll">
             <table>
               <thead>
                 <tr>
@@ -165,7 +165,7 @@ function dismissSuccess() {
               <span class="action-selection-count" aria-live="polite">
                 Выбрано полей: <span>{{ selectedCount }}</span>
               </span>
-              <Button.Root class="icon-button" aria-label="Сбросить выбор" @click="store.selectedIds = []">
+              <Button.Root class="icon-button" aria-label="Сбросить выбор" @click="store.selectedIdsByTab[activeTab] = []">
                 <img :src="clearSelectionIcon" alt="" />
               </Button.Root>
             </div>

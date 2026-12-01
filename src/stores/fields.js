@@ -16,7 +16,8 @@ export const crops = [
 
 export const useFieldsStore = defineStore('fields', {
   state: () => ({
-    selectedIds: [],
+    activeTab: 'fields',
+    selectedIdsByTab: { fields: [], 'fields-2': [] },
     trashedFields: [],
     fields: [
       {
@@ -36,6 +37,9 @@ export const useFieldsStore = defineStore('fields', {
       },
     ],
   }),
+  getters: {
+    selectedIds: ({ activeTab, selectedIdsByTab }) => selectedIdsByTab[activeTab],
+  },
   actions: {
     moveSelectedToTrash() {
       if (!this.selectedIds.length) return
@@ -43,9 +47,11 @@ export const useFieldsStore = defineStore('fields', {
       const selectedIds = new Set(this.selectedIds)
       this.trashedFields.push(...this.fields.filter(({ id }) => selectedIds.has(id)))
       this.fields = this.fields.filter(({ id }) => !selectedIds.has(id))
-      this.selectedIds = []
+      for (const tab of Object.keys(this.selectedIdsByTab)) {
+        this.selectedIdsByTab[tab] = this.selectedIdsByTab[tab].filter((id) => !selectedIds.has(id))
+      }
     },
-    assignCrop(fieldIds, { cropId, plantingDate, harvestDate }) {
+    assignCrop(fieldIds, { cropId, plantingDate, harvestDate }, tab = this.activeTab) {
       const crop = crops.find(({ id }) => id === cropId)
       if (!crop || !harvestDate || (plantingDate && harvestDate < plantingDate)) return 0
 
@@ -54,7 +60,7 @@ export const useFieldsStore = defineStore('fields', {
         field.assignment = { cropId, plantingDate, harvestDate }
         field.color = crop.color
       }
-      this.selectedIds = []
+      this.selectedIdsByTab[tab] = this.selectedIdsByTab[tab].filter((id) => !fieldIds.includes(id))
       return fields.length
     },
   },

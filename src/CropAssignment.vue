@@ -32,11 +32,12 @@ function setOpen(value) {
 async function save() {
   if (saving.value || !canSave.value || !store.selectedIds.length) return
 
+  const tab = store.activeTab
   const fieldIds = [...store.selectedIds]
   const assignment = { cropId: cropId.value, plantingDate: plantingDate.value, harvestDate: harvestDate.value }
   saving.value = true
   await delay.start(true)
-  const count = store.assignCrop(fieldIds, assignment)
+  const count = store.assignCrop(fieldIds, assignment, tab)
   open.value = false
   saving.value = false
   emit('saved', count)

@@ -3,14 +3,19 @@ import test from 'node:test'
 import { createPinia } from 'pinia'
 import { crops, useFieldsStore } from '../src/stores/fields.js'
 
-test('assigns one crop and its color to all selected fields', () => {
+test('assigns a crop and clears the selection in the tab that started the save', () => {
   const store = useFieldsStore(createPinia())
-  store.selectedIds = store.fields.map(({ id }) => id)
+  const tab = store.activeTab
+  const fieldIds = store.fields.map(({ id }) => id)
+  store.selectedIdsByTab[tab] = fieldIds
+  store.activeTab = 'fields-2'
+  store.selectedIdsByTab[store.activeTab] = [17]
   const harvestDate = '2026-09-01'
-  const count = store.assignCrop(store.selectedIds, { cropId: 'fallow', plantingDate: '', harvestDate })
+  const count = store.assignCrop(fieldIds, { cropId: 'fallow', plantingDate: '', harvestDate }, tab)
 
   assert.equal(count, 3)
-  assert.deepEqual(store.selectedIds, [])
+  assert.deepEqual(store.selectedIdsByTab[tab], [])
+  assert.deepEqual(store.selectedIds, [17])
   for (const field of store.fields) {
     assert.deepEqual(field.assignment, { cropId: 'fallow', plantingDate: '', harvestDate })
     assert.equal(field.color, crops.find(({ id }) => id === 'fallow').color)
@@ -27,10 +32,11 @@ test('requires a harvest date and preserves unselected fields', () => {
   assert.equal(store.fields[1].assignment, null)
 })
 
-test('moves only the selected fields to the trash and clears their selection', () => {
+test('moves selected fields to the trash and removes them from both selections', () => {
   const store = useFieldsStore(createPinia())
   const selectedField = store.fields[1]
-  store.selectedIds = [selectedField.id]
+  store.selectedIdsByTab[store.activeTab] = [selectedField.id]
+  store.selectedIdsByTab['fields-2'] = [selectedField.id, 36]
 
   store.moveSelectedToTrash()
   store.moveSelectedToTrash()
@@ -38,4 +44,6 @@ test('moves only the selected fields to the trash and clears their selection', (
   assert.deepEqual(store.trashedFields, [selectedField])
   assert.deepEqual(store.fields.map(({ id }) => id), [17, 36])
   assert.deepEqual(store.selectedIds, [])
+  store.activeTab = 'fields-2'
+  assert.deepEqual(store.selectedIds, [36])
 })
