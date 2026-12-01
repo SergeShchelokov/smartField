@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "vuetify0": {
+      "source": "vuetifyjs/0",
+      "commit": "cb02dc55667369735f786f77cd587d4fcaed1ce6",
+      "sourceType": "github",
+      "skillPath": "skills/vuetify0/SKILL.md",
+      "computedHash": "44896bc3072806105325653112e78565479bcb048e236bba3c8a892eda9250bd"
+    }
+  }
+}
