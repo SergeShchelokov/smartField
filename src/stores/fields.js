@@ -14,6 +14,29 @@ export const crops = [
   { id: 'fallow', name: 'Пар', color: '#A29383' },
 ]
 
+const fieldNames = [
+  'Долинное', 'Лесополоса', 'Восточное', 'Степное', 'За фермой',
+  'Подгорное', 'Берёзовое', 'У канала', 'Южное', 'Овражное',
+  'Садовое', 'Высокое', 'Западное', 'Речное', 'Луговое',
+  'За дорогой', 'Ключевое', 'Каменка', 'Новое', 'Дальнее',
+]
+
+function createAdditionalFields() {
+  return fieldNames.map((name, index) => {
+    const id = 41 + index
+    const crop = crops[index % 5]
+    const year = index < 10 ? '2026' : '2025'
+    const area = 64 + (index * 23) % 102
+
+    return {
+      id, name: `Поле № ${id} — ${name}`, tab: 'fields-2',
+      officialArea: area + 0.4, soilMoisture: (183 + (index * 13) % 116) / 1000, mappedArea: area - 1.2,
+      color: crop.color,
+      assignment: { cropId: crop.id, plantingDate: `${year}-04-15`, harvestDate: `${year}-12-31` },
+    }
+  })
+}
+
 export const useFieldsStore = defineStore('fields', {
   state: () => ({
     activeTab: 'fields',
@@ -35,10 +58,12 @@ export const useFieldsStore = defineStore('fields', {
         officialArea: 111.8, soilMoisture: 0.279, mappedArea: 109.4, color: '#79B279', assignment: null,
         boundary: [[-369, 493], [-371, 534], [-416, 533], [-445, 560], [-534, 563], [-520, 491]],
       },
+      ...createAdditionalFields(),
     ],
   }),
   getters: {
     selectedIds: ({ activeTab, selectedIdsByTab }) => selectedIdsByTab[activeTab],
+    visibleFields: ({ activeTab, fields }) => fields.filter((field) => !field.tab || field.tab === activeTab),
   },
   actions: {
     moveSelectedToTrash() {
@@ -53,15 +78,28 @@ export const useFieldsStore = defineStore('fields', {
     },
     assignCrop(fieldIds, { cropId, plantingDate, harvestDate }, tab = this.activeTab) {
       const crop = crops.find(({ id }) => id === cropId)
-      if (!crop || !harvestDate || (plantingDate && harvestDate < plantingDate)) return 0
+      const failedFields = []
+      const assignedIds = new Set()
+      if (!crop || !harvestDate || (plantingDate && harvestDate < plantingDate)) {
+        return { assignedCount: 0, failedFields }
+      }
 
-      const fields = this.fields.filter(({ id }) => fieldIds.includes(id))
+      const fields = this.fields.filter((field) => fieldIds.includes(field.id) && (!field.tab || field.tab === tab))
       for (const field of fields) {
+        const previous = field.assignment
+        if (tab === 'fields-2' && previous &&
+          (plantingDate || harvestDate) <= previous.harvestDate &&
+          (previous.plantingDate || previous.harvestDate) <= harvestDate) {
+          failedFields.push(field)
+          continue
+        }
+
         field.assignment = { cropId, plantingDate, harvestDate }
         field.color = crop.color
+        assignedIds.add(field.id)
       }
-      this.selectedIdsByTab[tab] = this.selectedIdsByTab[tab].filter((id) => !fieldIds.includes(id))
-      return fields.length
+      this.selectedIdsByTab[tab] = this.selectedIdsByTab[tab].filter((id) => !assignedIds.has(id))
+      return { assignedCount: assignedIds.size, failedFields }
     },
   },
 })

@@ -6,17 +6,18 @@ import { crops, useFieldsStore } from '../src/stores/fields.js'
 test('assigns a crop and clears the selection in the tab that started the save', () => {
   const store = useFieldsStore(createPinia())
   const tab = store.activeTab
-  const fieldIds = store.fields.map(({ id }) => id)
+  const fields = store.visibleFields
+  const fieldIds = fields.map(({ id }) => id)
   store.selectedIdsByTab[tab] = fieldIds
   store.activeTab = 'fields-2'
   store.selectedIdsByTab[store.activeTab] = [17]
   const harvestDate = '2026-09-01'
-  const count = store.assignCrop(fieldIds, { cropId: 'fallow', plantingDate: '', harvestDate }, tab)
+  const result = store.assignCrop(fieldIds, { cropId: 'fallow', plantingDate: '', harvestDate }, tab)
 
-  assert.equal(count, 3)
+  assert.deepEqual(result, { assignedCount: 3, failedFields: [] })
   assert.deepEqual(store.selectedIdsByTab[tab], [])
   assert.deepEqual(store.selectedIds, [17])
-  for (const field of store.fields) {
+  for (const field of fields) {
     assert.deepEqual(field.assignment, { cropId: 'fallow', plantingDate: '', harvestDate })
     assert.equal(field.color, crops.find(({ id }) => id === 'fallow').color)
   }
@@ -25,11 +26,42 @@ test('assigns a crop and clears the selection in the tab that started the save',
 test('requires a harvest date and preserves unselected fields', () => {
   const store = useFieldsStore(createPinia())
   const wheat = { cropId: 'wheat', plantingDate: '', harvestDate: '' }
-  assert.equal(store.assignCrop([17], wheat), 0)
-  assert.equal(store.assignCrop([17], { ...wheat, plantingDate: '2026-09-02', harvestDate: '2026-09-01' }), 0)
+  assert.equal(store.assignCrop([17], wheat).assignedCount, 0)
+  assert.equal(store.assignCrop([17], { ...wheat, plantingDate: '2026-09-02', harvestDate: '2026-09-01' }).assignedCount, 0)
   assert.equal(store.fields[0].assignment, null)
-  assert.equal(store.assignCrop([17], { ...wheat, harvestDate: '2026-09-01' }), 1)
+  assert.equal(store.assignCrop([17], { ...wheat, harvestDate: '2026-09-01' }).assignedCount, 1)
   assert.equal(store.fields[1].assignment, null)
+})
+
+test('reports ten overlapping assignments out of the 23 fields in the second tab', () => {
+  const store = useFieldsStore(createPinia())
+  assert.equal(store.visibleFields.length, 3)
+  store.activeTab = 'fields-2'
+  assert.equal(store.visibleFields.length, 23)
+  assert.equal(new Set(store.visibleFields.map(({ name }) => name)).size, 23)
+
+  const fields = store.visibleFields
+  const before = fields.map(({ assignment, color }) => ({ assignment, color }))
+  store.selectedIdsByTab[store.activeTab] = fields.map(({ id }) => id)
+  const assignment = { cropId: 'sunflower', plantingDate: '', harvestDate: '2026-12-15' }
+  const result = store.assignCrop(store.selectedIds, assignment)
+
+  assert.equal(result.assignedCount, 13)
+  assert.equal(result.failedFields.length, 10)
+  assert.deepEqual(store.selectedIds, result.failedFields.map(({ id }) => id))
+  for (const [index, field] of fields.entries()) {
+    if (result.failedFields.includes(field)) {
+      assert.deepEqual({ assignment: field.assignment, color: field.color }, before[index])
+    } else {
+      assert.deepEqual(field.assignment, assignment)
+      assert.equal(field.color, '#E9C642')
+    }
+  }
+
+  const retry = store.assignCrop(store.selectedIds, { ...assignment, harvestDate: '2027-01-15' })
+  assert.equal(retry.assignedCount, 10)
+  assert.deepEqual(retry.failedFields, [])
+  assert.deepEqual(store.selectedIds, [])
 })
 
 test('moves selected fields to the trash and removes them from both selections', () => {
@@ -42,7 +74,7 @@ test('moves selected fields to the trash and removes them from both selections',
   store.moveSelectedToTrash()
 
   assert.deepEqual(store.trashedFields, [selectedField])
-  assert.deepEqual(store.fields.map(({ id }) => id), [17, 36])
+  assert.deepEqual(store.visibleFields.map(({ id }) => id), [17, 36])
   assert.deepEqual(store.selectedIds, [])
   store.activeTab = 'fields-2'
   assert.deepEqual(store.selectedIds, [36])

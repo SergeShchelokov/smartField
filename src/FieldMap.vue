@@ -46,7 +46,7 @@ onMounted(() => {
   resetView()
   L.imageOverlay(satellite, imageBounds, { alt: 'Спутниковая подложка' }).addTo(map)
 
-  for (const field of store.fields) {
+  for (const field of store.fields.filter(({ boundary }) => boundary)) {
     const label = document.createElement('span')
     const name = document.createElement('span')
     const area = document.createElement('span')

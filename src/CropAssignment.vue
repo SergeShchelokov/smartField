@@ -37,10 +37,10 @@ async function save() {
   const assignment = { cropId: cropId.value, plantingDate: plantingDate.value, harvestDate: harvestDate.value }
   saving.value = true
   await delay.start(true)
-  const count = store.assignCrop(fieldIds, assignment, tab)
+  const result = store.assignCrop(fieldIds, assignment, tab)
   open.value = false
   saving.value = false
-  emit('saved', count)
+  emit('saved', result)
 }
 </script>
 

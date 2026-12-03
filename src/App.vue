@@ -1,7 +1,8 @@
 <script setup>
 import { shallowRef, toRef } from 'vue'
-import { useDelay, useMediaQuery } from '@vuetify/v0'
-import { AlertDialog, Button, Checkbox, Snackbar, Tabs } from '@vuetify/v0/components'
+import { useMediaQuery } from '@vuetify/v0'
+import { AlertDialog, Button, Checkbox, Tabs } from '@vuetify/v0/components'
+import AssignmentResult from './AssignmentResult.vue'
 import CropAssignment from './CropAssignment.vue'
 import FieldMap from './FieldMap.vue'
 import { formatArea, useFieldsStore } from './stores/fields.js'
@@ -14,7 +15,6 @@ import bellIcon from './assets/bell.svg'
 import bellDot from './assets/bell-dot.svg'
 import headerChevron from './assets/header-chevron.svg'
 import clearSelectionIcon from './assets/clear-selection.svg'
-import successIcon from './assets/success.svg'
 import fieldBorderIcon from './assets/field-border.svg'
 import fieldChevron from './assets/field-chevron.svg'
 import addFieldIcon from './assets/field-add.svg'
@@ -37,19 +37,8 @@ const selectedCount = toRef(() => store.selectedIds.length)
 const hoveredFieldId = shallowRef()
 const assignmentOpen = shallowRef(false)
 const deleteOpen = shallowRef(false)
-const savedCount = shallowRef(0)
+const assignmentResult = shallowRef(null)
 const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 }).format
-const toastDelay = useDelay(() => { savedCount.value = 0 }, { openDelay: 8000 })
-
-function showSuccess(count) {
-  savedCount.value = count
-  toastDelay.start(true)
-}
-
-function dismissSuccess() {
-  toastDelay.stop()
-  savedCount.value = 0
-}
 </script>
 
 <template>
@@ -63,7 +52,7 @@ function dismissSuccess() {
       </div>
       <div class="topbar-detail topbar-area">
         <img :src="areaIcon" alt="" />
-        <span>100% <span class="muted">{{ formatArea(store.fields.reduce((sum, field) => sum + field.mappedArea, 0)) }} га</span></span>
+        <span>100% <span class="muted">{{ formatArea(store.visibleFields.reduce((sum, field) => sum + field.mappedArea, 0)) }} га</span></span>
       </div>
       <div class="topbar-detail account">
         <span>ООО «АгроПлюс»</span>
@@ -114,7 +103,7 @@ function dismissSuccess() {
               <thead>
                 <tr>
                   <th scope="col" class="selection-cell">
-                    <Checkbox.SelectAll class="field-checkbox" label="Выбрать все поля" :disabled="!store.fields.length">
+                    <Checkbox.SelectAll class="field-checkbox" label="Выбрать все поля" :disabled="!store.visibleFields.length">
                       <Checkbox.Indicator v-slot="{ isMixed }">{{ isMixed ? '−' : '✓' }}</Checkbox.Indicator>
                     </Checkbox.SelectAll>
                   </th>
@@ -125,7 +114,7 @@ function dismissSuccess() {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="field in store.fields" :key="field.id"
+                <tr v-for="field in store.visibleFields" :key="field.id"
                   :class="{ 'field-selected': store.selectedIds.includes(field.id), 'field-hovered': hoveredFieldId === field.id }"
                   @mouseenter="hoveredFieldId = field.id" @mouseleave="hoveredFieldId = undefined">
                   <td class="selection-cell">
@@ -143,7 +132,7 @@ function dismissSuccess() {
                   <td>{{ formatMoisture(field.soilMoisture) }}</td>
                   <td>{{ formatArea(field.mappedArea) }}</td>
                 </tr>
-                <tr v-if="!store.fields.length">
+                <tr v-if="!store.visibleFields.length">
                   <td colspan="5" class="empty-fields">В списке пока нет полей</td>
                 </tr>
               </tbody>
@@ -176,7 +165,7 @@ function dismissSuccess() {
       <Tabs.Panel :value="deleteInActionPanel ? 'fields' : 'fields-2'" />
     </Tabs.Root>
 
-    <CropAssignment v-model="assignmentOpen" @saved="showSuccess" />
+    <CropAssignment v-model="assignmentOpen" @saved="assignmentResult = $event" />
     <AlertDialog.Root v-model="deleteOpen">
       <AlertDialog.Content class="delete-dialog" close-on-escape :scrim="false">
         <div class="delete-dialog-heading">
@@ -205,13 +194,6 @@ function dismissSuccess() {
       </AlertDialog.Content>
     </AlertDialog.Root>
 
-    <Transition>
-      <Snackbar.Root v-if="savedCount" class="success-toast" @dismiss="dismissSuccess"
-        @mouseenter="toastDelay.pause()" @mouseleave="toastDelay.resume()">
-        <img :src="successIcon" alt="" />
-        <Snackbar.Content>Культура назначена на {{ savedCount }} {{ savedCount === 1 ? 'поле' : 'поля' }}</Snackbar.Content>
-        <Snackbar.Close class="toast-close" aria-label="Закрыть уведомление">Закрыть</Snackbar.Close>
-      </Snackbar.Root>
-    </Transition>
+    <AssignmentResult :result="assignmentResult" />
   </div>
 </template>
