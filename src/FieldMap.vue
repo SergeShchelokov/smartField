@@ -1,11 +1,10 @@
 <script setup>
-import { onBeforeUnmount, onMounted, useTemplateRef, watchEffect } from 'vue'
+import { onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watchEffect } from 'vue'
 import { useResizeObserver } from '@vuetify/v0'
 import { Button } from '@vuetify/v0/components'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { formatArea, useFieldsStore } from './stores/fields.js'
-import satellite from './assets/satellite.png'
 import layersIcon from './assets/map-layers.svg'
 import zoomInIcon from './assets/zoom-in.svg'
 import zoomOutIcon from './assets/zoom-out.svg'
@@ -13,40 +12,44 @@ import zoomOutIcon from './assets/zoom-out.svg'
 const hoveredId = defineModel('hoveredId', { type: Number })
 const store = useFieldsStore()
 const container = useTemplateRef('mapCanvas')
-const imageBounds = [[-858, 0], [0, 928]]
+const ready = shallowRef(false)
+const tilesUnavailable = shallowRef(false)
+const regionCenter = [45.18, 39.28]
 const polygons = new Map()
 let map
+let fieldLayer
 
 function resetView() {
+  if (!map || !container.value?.clientWidth || !container.value.clientHeight) return
+
   map.invalidateSize({ pan: false })
-  const zoom = map.getBoundsZoom(imageBounds, true)
-  map.setMinZoom(zoom)
-  map.setView([-425, 586], zoom, { animate: false })
+  const bounds = fieldLayer.getBounds()
+  if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16, animate: false })
+  else map.setView(regionCenter, 13, { animate: false })
+  ready.value = true
 }
 
 useResizeObserver(container, ([entry]) => {
   if (!map || !entry.contentRect.width || !entry.contentRect.height) return
 
-  const size = map.getSize()
-  if (size.x && size.y) map.invalidateSize()
+  if (ready.value) map.invalidateSize()
   else resetView()
 })
 
 onMounted(() => {
-  map = L.map(container.value, {
-    crs: L.CRS.Simple,
-    maxBounds: imageBounds,
-    maxBoundsViscosity: 1,
-    maxZoom: 3,
-    zoomSnap: 0.1,
-    zoomDelta: 0.5,
-    zoomControl: false,
-    attributionControl: false,
-  })
-  resetView()
-  L.imageOverlay(satellite, imageBounds, { alt: 'Спутниковая подложка' }).addTo(map)
+  map = L.map(container.value, { zoomControl: false })
+  fieldLayer = L.featureGroup().addTo(map)
+  let tilesLoaded = 0
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).on({
+    loading: () => { tilesLoaded = 0 },
+    tileload: () => { tilesLoaded++ },
+    load: () => { tilesUnavailable.value = tilesLoaded === 0 },
+  }).addTo(map)
 
-  for (const field of store.fields.filter(({ boundary }) => boundary)) {
+  for (const field of store.fields) {
     const label = document.createElement('span')
     const name = document.createElement('span')
     const area = document.createElement('span')
@@ -54,22 +57,23 @@ onMounted(() => {
     area.textContent = `${formatArea(field.mappedArea)} га`
     label.append(name, area)
 
-    const polygon = L.polygon(field.boundary).addTo(map)
+    const polygon = L.GeoJSON.geometryToLayer(field.boundary).addTo(fieldLayer)
     polygon.on({
       mouseover: () => { hoveredId.value = field.id },
       mouseout: () => {
         if (hoveredId.value === field.id) hoveredId.value = undefined
       },
     })
-    polygon.bindTooltip(label, { permanent: true, direction: 'center', className: 'field-label' })
+    polygon.bindTooltip(label, { direction: 'center', className: 'field-label' })
     polygons.set(field.id, polygon)
   }
+  resetView()
 
   watchEffect(() => {
     for (const [id, polygon] of polygons) {
       const field = store.fields.find((field) => field.id === id)
       if (!field) {
-        polygon.remove()
+        fieldLayer.removeLayer(polygon)
         polygons.delete(id)
         continue
       }
@@ -82,6 +86,10 @@ onMounted(() => {
         fillColor: field.color,
         fillOpacity: 0.66,
       })
+      if (ready.value) {
+        if (hovered || (selected && store.selectedIds.length === 1)) polygon.openTooltip()
+        else polygon.closeTooltip()
+      }
     }
   })
 })
@@ -96,13 +104,13 @@ onBeforeUnmount(() => map?.remove())
       <img :src="layersIcon" alt="" />
     </Button.Root>
     <div class="map-zoom">
-      <Button.Root class="map-button" aria-label="Приблизить карту" @click="map.zoomIn()">
+      <Button.Root class="map-button" aria-label="Приблизить карту" :disabled="!ready" @click="map.zoomIn()">
         <img :src="zoomInIcon" alt="" />
       </Button.Root>
-      <Button.Root class="map-button" aria-label="Отдалить карту" @click="map.zoomOut()">
+      <Button.Root class="map-button" aria-label="Отдалить карту" :disabled="!ready" @click="map.zoomOut()">
         <img :src="zoomOutIcon" alt="" />
       </Button.Root>
     </div>
-    <span class="map-credit">Leaflet · Спутниковая подложка из макета</span>
+    <p v-if="tilesUnavailable" class="map-status" role="status">Подложка OpenStreetMap временно недоступна</p>
   </section>
 </template>

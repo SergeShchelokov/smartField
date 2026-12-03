@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import fieldBoundaries from '../data/field-boundaries.json' with { type: 'json' }
 
 export const crops = [
   { id: 'wheat', name: 'Пшеница озимая', color: '#D9A536' },
@@ -14,23 +15,26 @@ export const crops = [
   { id: 'fallow', name: 'Пар', color: '#A29383' },
 ]
 
-const fieldNames = [
-  'Долинное', 'Лесополоса', 'Восточное', 'Степное', 'За фермой',
-  'Подгорное', 'Берёзовое', 'У канала', 'Южное', 'Овражное',
-  'Садовое', 'Высокое', 'Западное', 'Речное', 'Луговое',
-  'За дорогой', 'Ключевое', 'Каменка', 'Новое', 'Дальнее',
+const unassignedFields = [
+  { soilMoisture: 0.241, color: '#53B1FD' },
+  { soilMoisture: 0.186, color: '#F04438' },
+  { soilMoisture: 0.279, color: '#79B279' },
 ]
 
-function createAdditionalFields() {
-  return fieldNames.map((name, index) => {
-    const id = 41 + index
-    const crop = crops[index % 5]
-    const year = index < 10 ? '2026' : '2025'
-    const area = 64 + (index * 23) % 102
+function createFields() {
+  return fieldBoundaries.features.map(({ id, properties, geometry }, index) => {
+    const { name, osmWayId, areaHa } = properties
+    const field = { id, name, osmWayId, boundary: geometry, officialArea: null, mappedArea: areaHa }
+    const unassigned = unassignedFields[index]
+    if (unassigned) return { ...field, ...unassigned, assignment: null }
+
+    const seed = index - unassignedFields.length
+    const crop = crops[seed % 5]
+    const year = seed < 10 ? '2026' : '2025'
 
     return {
-      id, name: `Поле № ${id} — ${name}`,
-      officialArea: area + 0.4, soilMoisture: (183 + (index * 13) % 116) / 1000, mappedArea: area - 1.2,
+      ...field,
+      soilMoisture: (183 + (seed * 13) % 116) / 1000,
       color: crop.color,
       assignment: { cropId: crop.id, plantingDate: `${year}-04-15`, harvestDate: `${year}-12-31` },
     }
@@ -43,24 +47,7 @@ export const useFieldsStore = defineStore('fields', {
     selectedIdsByTab: { fields: [], 'fields-2': [] },
     failedAssignmentIdsByTab: { fields: [], 'fields-2': [] },
     trashedFields: [],
-    fields: [
-      {
-        id: 17, name: 'Поле № 17 — Северное',
-        officialArea: 126.4, soilMoisture: 0.241, mappedArea: 124.8, color: '#53B1FD', assignment: null,
-        boundary: [[-290, 518], [-300, 670], [-339, 667], [-337, 622], [-362, 598], [-362, 498]],
-      },
-      {
-        id: 24, name: 'Поле № 24 — Балка',
-        officialArea: 97.2, soilMoisture: 0.186, mappedArea: 95.6, color: '#F04438', assignment: null,
-        boundary: [[-371, 541], [-372, 600], [-345, 628], [-346, 706], [-415, 687], [-409, 539]],
-      },
-      {
-        id: 36, name: 'Поле № 36 — Приозёрное',
-        officialArea: 111.8, soilMoisture: 0.279, mappedArea: 109.4, color: '#79B279', assignment: null,
-        boundary: [[-369, 493], [-371, 534], [-416, 533], [-445, 560], [-534, 563], [-520, 491]],
-      },
-      ...createAdditionalFields(),
-    ],
+    fields: createFields(),
   }),
   getters: {
     selectedIds: ({ activeTab, selectedIdsByTab }) => selectedIdsByTab[activeTab],

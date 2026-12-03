@@ -3,6 +3,21 @@ import test from 'node:test'
 import { createPinia } from 'pinia'
 import { crops, useFieldsStore } from '../src/stores/fields.js'
 
+test('maps all 23 fields to real OpenStreetMap polygons', () => {
+  const { fields } = useFieldsStore(createPinia())
+  assert.equal(fields.length, 23)
+  assert.equal(new Set(fields.map(({ osmWayId }) => osmWayId)).size, fields.length)
+  for (const field of fields) {
+    assert.ok(field.osmWayId > 0)
+    assert.ok(field.mappedArea > 0)
+    assert.equal(field.boundary.type, 'Polygon')
+    const [ring] = field.boundary.coordinates
+    assert.ok(ring.length >= 4)
+    assert.deepEqual(ring[0], ring.at(-1))
+    assert.ok(ring.every(([lon, lat]) => lon > 39 && lon < 40 && lat > 45 && lat < 46))
+  }
+})
+
 test('assigns a crop and clears the selection in the tab that started the save', () => {
   const store = useFieldsStore(createPinia())
   const tab = store.activeTab

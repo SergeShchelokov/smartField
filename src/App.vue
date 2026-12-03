@@ -132,7 +132,7 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
                       {{ field.name }}
                     </span>
                   </th>
-                  <td>{{ formatArea(field.officialArea) }}</td>
+                  <td>{{ field.officialArea == null ? '—' : formatArea(field.officialArea) }}</td>
                   <td>{{ formatMoisture(field.soilMoisture) }}</td>
                   <td>{{ formatArea(field.mappedArea) }}</td>
                 </tr>

@@ -308,16 +308,18 @@ tbody th { font-weight: 400; }
   background: rgb(30 45 28 / 78%);
 }
 .map-button:hover { background: #283b2a; }
-.map-credit {
+.map-status {
   position: absolute;
   z-index: 500;
-  right: 0;
-  bottom: 0;
-  padding: 1px 5px;
+  top: 16px;
+  left: 16px;
+  max-width: calc(100% - 96px);
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
   color: #344054;
   background: #fffc;
-  font-size: 10px;
-  pointer-events: none;
+  font-size: 12px;
 }
 
 .assignment {
