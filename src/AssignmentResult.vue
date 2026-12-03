@@ -39,7 +39,6 @@ function dismissSuccess() {
 <template>
   <Dialog.Root v-model="errorsOpen">
     <Dialog.Content class="assignment-error-dialog" :close-on-click-outside="false" :scrim="false">
-      <div ref="noticesHost" class="assignment-notices-host"></div>
       <section class="assignment-error-card">
         <header class="assignment-error-heading">
           <Dialog.Title tabindex="-1" autofocus>Ошибка назначения даты</Dialog.Title>
@@ -68,12 +67,13 @@ function dismissSuccess() {
           </a>
         </footer>
       </section>
+      <div ref="noticesHost" class="assignment-notices-host"></div>
     </Dialog.Content>
   </Dialog.Root>
 
   <Teleport :to="noticesHost ?? 'body'" :disabled="!errorsOpen || !noticesHost">
-    <div class="assignment-notices" v-if="savedCount || errorVisible">
-      <Transition>
+    <div class="assignment-notices">
+      <Transition name="assignment-notice">
         <Snackbar.Root v-if="savedCount" class="success-toast" @dismiss="dismissSuccess"
           @mouseenter="toastDelay.pause()" @mouseleave="toastDelay.resume()">
           <img :src="successIcon" alt="" />
@@ -81,7 +81,7 @@ function dismissSuccess() {
           <Snackbar.Close class="toast-close" aria-label="Закрыть уведомление об успехе">Закрыть</Snackbar.Close>
         </Snackbar.Root>
       </Transition>
-      <Transition>
+      <Transition name="assignment-notice">
         <Snackbar.Root v-if="errorVisible" class="error-toast" urgent @dismiss="errorVisible = false">
           <img :src="errorIcon" alt="" />
           <Snackbar.Content>Ошибка назначения культуры и даты для полей: {{ failedFields.length }}</Snackbar.Content>

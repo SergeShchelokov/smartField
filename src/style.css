@@ -25,6 +25,7 @@
   --line: #e4e7ec;
   --sidebar-width: 218px;
   --header-height: 64px;
+  --assignment-notice-offset: 64px;
 }
 
 * { box-sizing: border-box; }
@@ -418,12 +419,13 @@ tbody th { font-weight: 400; }
 .assignment-notices {
   position: fixed;
   z-index: 701;
-  top: 80px;
+  bottom: var(--assignment-notice-offset);
   right: 24px;
   display: grid;
   justify-items: end;
   gap: 12px;
   width: min(579px, calc(100% - 32px));
+  pointer-events: none;
 }
 .success-toast, .error-toast {
   min-height: 80px;
@@ -434,6 +436,7 @@ tbody th { font-weight: 400; }
   border: 1px solid var(--green);
   border-left-width: 8px;
   border-radius: 6px;
+  pointer-events: auto;
 }
 .success-toast {
   width: min(522px, 100%);
@@ -452,6 +455,8 @@ tbody th { font-weight: 400; }
 }
 .success-toast img, .error-toast img { flex: none; }
 .toast-close { margin-left: auto; padding: 6px 0; border: 0; background: transparent; color: inherit; font-weight: 600; text-transform: uppercase; }
+.assignment-notice-enter-active, .assignment-notice-leave-active { transition: opacity .25s ease; }
+.assignment-notice-enter-from, .assignment-notice-leave-to { opacity: 0; }
 
 .assignment-error-dialog {
   inset: 0;
@@ -466,17 +471,19 @@ tbody th { font-weight: 400; }
   background: transparent;
   color: #1d2939;
 }
-.assignment-error-dialog[open] { display: flex; flex-direction: column; }
+.assignment-error-dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .assignment-error-dialog::backdrop { background: rgb(16 24 40 / 24%); }
-.assignment-notices-host { flex: none; }
-.assignment-notices-host .assignment-notices { position: static; margin: 0 0 16px auto; width: min(579px, 100%); }
+.assignment-error-dialog:has(.assignment-notices > *) { padding-bottom: var(--assignment-notice-offset); }
+.assignment-notices-host .assignment-notices { position: static; margin-left: auto; width: min(579px, 100%); }
+.assignment-notices-host .assignment-notices:has(> *) { margin-top: 16px; }
 .assignment-error-card {
   display: flex;
   flex-direction: column;
   width: min(600px, 100%);
   min-height: min(320px, 100%);
-  max-height: 788px;
+  max-height: min(788px, 100%);
   margin: auto;
+  overflow: auto;
   border-radius: 6px;
   background: white;
   box-shadow: -30px 8px 77px #0002;
@@ -567,13 +574,14 @@ tbody th { font-weight: 400; }
   .field-list:has(.action-panel-with-delete) { padding-bottom: 108px; }
   .field-list .table-scroll { max-height: min(60dvh, 560px); }
   .field-list:has(.action-panel) .table-scroll { padding-bottom: 0; }
-  .assignment-notices { top: 64px; right: 16px; }
+  .assignment-notices { right: 16px; }
   .success-toast, .error-toast { gap: 10px; padding-inline: 12px; }
   .assignment-error-dialog { padding: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .v-enter-active, .v-leave-active { transition: none; }
+  .assignment-notice-enter-active, .assignment-notice-leave-active { transition: none; }
   .assignment-loading img { animation-duration: 2s; }
 }
 

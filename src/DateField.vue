@@ -20,10 +20,9 @@ const props = defineProps({
 
 const date = defineModel({ type: String, required: true })
 const isOpen = shallowRef(false)
-const draft = shallowRef()
 const days = useTemplateRef('days')
 const calendar = createCalendar({
-  value: draft,
+  value: date,
   min: () => props.min,
   max: () => props.max,
   locale: 'ru-RU',
@@ -57,7 +56,6 @@ const movements = {
 
 watch(isOpen, (value) => {
   if (!value) return
-  draft.value = date.value || undefined
   if (date.value) calendar.goto(date.value)
   else calendar.today()
 })
@@ -91,11 +89,6 @@ async function moveFocus(event) {
 function selectDay(day) {
   calendar.goto(day)
   calendar.select(day)
-}
-
-function confirm() {
-  if (!draft.value) return
-  date.value = draft.value
   isOpen.value = false
 }
 </script>
@@ -166,11 +159,6 @@ function confirm() {
             </button>
           </template>
         </div>
-
-        <div class="calendar-footer">
-          <Button.Root class="calendar-cancel" @click="isOpen = false">Закрыть</Button.Root>
-          <Button.Root class="calendar-confirm" :disabled="!draft" @click="confirm">Выбрать</Button.Root>
-        </div>
       </Popover.Content>
     </Popover.Root>
     <Button.Root v-if="date" class="icon-button clear-date" :aria-label="`Очистить: ${label.toLowerCase()}`" @click="date = ''">
@@ -228,7 +216,7 @@ function confirm() {
   box-shadow: 0 0 7px #10182812;
 }
 .date-picker.align-end { justify-self: end; }
-.calendar-heading, .calendar-nav, .calendar-period, .calendar-footer {
+.calendar-heading, .calendar-nav, .calendar-period {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -298,18 +286,6 @@ function confirm() {
   background: var(--green);
   color: white;
 }
-.calendar-footer { justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.calendar-footer :deep(.calendar-cancel), .calendar-footer :deep(.calendar-confirm) {
-  padding: 1px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: white;
-  color: inherit;
-  line-height: 20px;
-}
-.calendar-footer :deep(.calendar-confirm) { border-color: var(--green); background: var(--green); color: white; }
-.calendar-footer :deep(.calendar-confirm:disabled) { border-color: #f2f4f7; background: #f2f4f7; color: #d0d5dd; }
-
 @media (min-height: 660px) {
   .date-picker { overflow: visible; }
   .date-picker::before {
