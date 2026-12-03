@@ -4,6 +4,7 @@ import { Dialog } from '@vuetify/v0/components'
 import AssignmentNotices from './AssignmentNotices.vue'
 import closeIcon from './assets/assignment-error-close.svg'
 import divider from './assets/assignment-error-divider.svg'
+import footerDivider from './assets/assignment-error-compact-footer-divider.svg'
 import downloadIcon from './assets/assignment-error-download.svg'
 
 const props = defineProps({
@@ -12,6 +13,7 @@ const props = defineProps({
 })
 const noticesHost = useTemplateRef('noticesHost')
 const errorsOpen = shallowRef(false)
+const compact = toRef(() => props.activeTab === 'fields')
 const noticesByTab = shallowRef({ fields: [], 'fields-2': [] })
 let nextNoticeId = 0
 const failedFields = toRef(() => props.result?.failedFields ?? [])
@@ -45,7 +47,7 @@ function dismissNotice(tab, id) {
 <template>
   <Dialog.Root v-model="errorsOpen">
     <Dialog.Content class="assignment-error-dialog" :close-on-click-outside="false" :scrim="false">
-      <section class="assignment-error-card">
+      <section class="assignment-error-card" :class="{ 'assignment-error-card-compact': compact }">
         <header class="assignment-error-heading">
           <Dialog.Title tabindex="-1" autofocus>Ошибка назначения даты</Dialog.Title>
           <Dialog.Close class="icon-button" aria-label="Закрыть окно">
@@ -55,17 +57,25 @@ function dismissNotice(tab, id) {
         </header>
 
         <Dialog.Description class="assignment-error-description">
-          На эти поля не удалось назначить дату. Новый период пересекается с ранее назначенным.
-          Назначьте другую дату для этих полей или измените ранее назначенную.
+          <template v-if="compact">
+            На эти поля не удалось назначить дату.<br />
+            Так происходит, когда новая дата пересекается с ранее назначенным периодом.<br />
+            Назначьте новую дату для этих полей или измените прежнюю.
+          </template>
+          <template v-else>
+            На эти поля не удалось назначить дату. Новый период пересекается с ранее назначенным.
+            Назначьте другую дату для этих полей или измените ранее назначенную.
+          </template>
         </Dialog.Description>
         <ul class="assignment-error-list" aria-label="Поля с пересечением дат" tabindex="0">
           <li v-for="field in failedFields" :key="field.id">
-            <i class="color-dot" :style="{ backgroundColor: field.color }"></i>
+            <i v-if="!compact" class="color-dot" :style="{ backgroundColor: field.color }"></i>
             <span>{{ field.name }}</span>
           </li>
         </ul>
 
         <footer class="assignment-error-footer">
+          <img v-if="compact" class="assignment-error-footer-divider" :src="footerDivider" alt="" />
           <span>Всего полей: <span class="assignment-error-count">{{ failedFields.length }}</span></span>
           <Dialog.Close class="button button-outline">Закрыть</Dialog.Close>
           <a class="button button-green" :href="reportHref" download="поля-с-ошибкой.txt">

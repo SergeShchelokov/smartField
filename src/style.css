@@ -444,7 +444,7 @@ tbody th { font-weight: 400; }
   border: 1px solid var(--green);
   border-left-width: 8px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 16px;
 }
 .success-toast {
   width: min(522px, 100%);
@@ -570,6 +570,36 @@ tbody th { font-weight: 400; }
 .assignment-error-footer > span { margin-right: auto; }
 .assignment-error-count { color: var(--green); }
 .assignment-error-footer .button-green { display: inline-flex; align-items: center; gap: 4px; padding-left: 12px; text-decoration: none; }
+.assignment-error-card-compact { width: min(485px, 100%); max-height: min(691px, 100%); }
+.assignment-error-card-compact .assignment-error-heading {
+  gap: 24px;
+  padding: 24px 24px 16px;
+  background: white;
+  color: rgb(47 43 61 / 90%);
+}
+.assignment-error-card-compact .assignment-error-heading h2 { font-size: 20px; line-height: 20px; }
+.assignment-error-card-compact .assignment-error-description { max-width: 425px; margin-bottom: 10px; }
+.assignment-error-card-compact .assignment-error-list {
+  margin: 0 24px;
+  padding-bottom: 16px;
+  border: 0;
+  border-radius: 0;
+}
+.assignment-error-card-compact .assignment-error-list li {
+  display: block;
+  min-height: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  font-size: 14px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assignment-error-card-compact .assignment-error-footer { position: relative; overflow: hidden; border-top: 0; }
+.assignment-error-footer-divider { position: absolute; top: 0; left: 0; pointer-events: none; }
+.assignment-error-card-compact .assignment-error-footer .button { border-radius: 6px; }
+.assignment-error-card-compact .assignment-error-footer .button-outline { letter-spacing: .7px; }
 .v-enter-active, .v-leave-active { transition: opacity .15s, translate .15s; }
 .v-enter-from, .v-leave-to { opacity: 0; }
 
