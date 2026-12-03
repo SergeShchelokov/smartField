@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createPinia } from 'pinia'
-import { crops, useFieldsStore } from '../src/stores/fields.js'
+import { crops, fieldAssignments, formatFieldLabel, getAssignmentError, useFieldsStore } from '../src/stores/fields.js'
 
 test('maps all 23 fields to real OpenStreetMap polygons', () => {
   const { fields } = useFieldsStore(createPinia())
@@ -18,11 +18,18 @@ test('maps all 23 fields to real OpenStreetMap polygons', () => {
   }
 })
 
+test('gives every field an official area equal to the mapped area or adjusted by five percent', () => {
+  const { fields } = useFieldsStore(createPinia())
+  const percentages = fields.map(({ officialArea, mappedArea }) => Number((100 * officialArea / mappedArea).toFixed(6)))
+  assert.deepEqual([...new Set(percentages)].sort((a, b) => a - b), [95, 100, 105])
+})
+
 test('assigns a crop and clears the selection in the tab that started the save', () => {
   const store = useFieldsStore(createPinia())
   const tab = store.activeTab
   const fields = store.fields.filter(({ assignment }) => !assignment)
   const fieldIds = fields.map(({ id }) => id)
+  assert.equal(formatFieldLabel(fields[0]), 'Без культуры, Поле № 17 — Северное')
   store.selectedIdsByTab[tab] = fieldIds
   store.activeTab = 'fields-2'
   store.selectedIdsByTab[store.activeTab] = [17]
@@ -35,6 +42,7 @@ test('assigns a crop and clears the selection in the tab that started the save',
   for (const field of fields) {
     assert.deepEqual(field.assignment, { cropId: 'fallow', plantingDate: '', harvestDate })
     assert.equal(field.color, crops.find(({ id }) => id === 'fallow').color)
+    assert.equal(formatFieldLabel(field), `Пар, ${field.name}`)
   }
 })
 
@@ -104,4 +112,40 @@ test('moves selected fields to the trash and removes them from both selections',
   assert.deepEqual(store.selectedIds, [])
   store.activeTab = 'fields-2'
   assert.deepEqual(store.selectedIds, [36])
+})
+
+test('validates date order, calendar dates and overlap with a crop history', () => {
+  const previous = { cropId: 'wheat', plantingDate: '2025-09-20', harvestDate: '2026-07-20' }
+  const record = { cropId: 'barley', plantingDate: '2026-07-21', harvestDate: '' }
+  assert.equal(getAssignmentError(record, [previous]), null)
+  assert.equal(getAssignmentError({ ...record, plantingDate: '2026-07-20' }, [previous]), 'overlap')
+  assert.equal(getAssignmentError({ ...record, harvestDate: '2026-07-20' }), 'order')
+  assert.equal(getAssignmentError({ ...record, plantingDate: '2026-02-29' }), 'dates')
+  assert.equal(getAssignmentError({ ...record, cropId: 'missing' }), 'crop')
+})
+
+test('saves settings and crop rows only on the named field and checks its history in bulk', () => {
+  const store = useFieldsStore(createPinia())
+  const [field, other] = store.fields
+  const baseColor = field.color
+  const wheat = { cropId: 'wheat', plantingDate: '2026-03-01', harvestDate: '2026-08-01' }
+  const barley = { cropId: 'barley', plantingDate: '2025-04-01', harvestDate: '' }
+  store.setSelectedIds([other.id])
+  assert.equal(store.saveFieldDetails(field.id, { hardwareId: '  Восход апр-12, 12м ', assignments: [wheat, barley] }), true)
+  assert.deepEqual(fieldAssignments(field), [wheat, barley])
+  assert.equal(field.hardwareId, 'Восход апр-12, 12м')
+  assert.equal(field.color, crops[0].color)
+  assert.equal(other.assignment, null)
+  assert.deepEqual(store.selectedIds, [other.id])
+
+  assert.equal(store.saveFieldDetails(field.id, { hardwareId: 'changed', assignments: [wheat, wheat] }), false)
+  assert.equal(field.hardwareId, 'Восход апр-12, 12м')
+  assert.deepEqual(fieldAssignments(field), [wheat, barley])
+  const result = store.assignCrop([field.id], { ...barley, plantingDate: '', harvestDate: '2025-04-01' })
+  assert.deepEqual(result, { assignedCount: 0, failedFields: [field] })
+
+  assert.equal(store.saveFieldDetails(field.id, { hardwareId: '', assignments: [] }), true)
+  assert.equal(field.assignment, null)
+  assert.equal(field.color, baseColor)
+  assert.equal(field.hardwareId, '')
 })

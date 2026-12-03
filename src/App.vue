@@ -1,11 +1,12 @@
 <script setup>
-import { shallowRef, toRef } from 'vue'
-import { useMediaQuery } from '@vuetify/v0'
-import { AlertDialog, Button, Checkbox, Tabs } from '@vuetify/v0/components'
+import { computed, nextTick, shallowReactive, shallowRef, toRef, useTemplateRef, watch } from 'vue'
+import { createDataTable, toElement, useMediaQuery } from '@vuetify/v0'
+import { AlertDialog, Button, Checkbox, Input, Menu, Tabs } from '@vuetify/v0/components'
 import AssignmentResult from './AssignmentResult.vue'
 import CropAssignment from './CropAssignment.vue'
+import FieldDetails from './FieldDetails.vue'
 import FieldMap from './FieldMap.vue'
-import { formatArea, useFieldsStore } from './stores/fields.js'
+import { formatArea, formatFieldLabel, useFieldsStore } from './stores/fields.js'
 import brandIcon from './assets/brand.svg'
 import settingsIcon from './assets/settings.svg'
 import seasonIcon from './assets/season.svg'
@@ -24,6 +25,11 @@ import actionDeleteIcon from './assets/action-delete.svg'
 import actionDivider from './assets/action-divider.svg'
 import deleteCloseIcon from './assets/drawer-close.svg'
 import deleteWarningIcon from './assets/delete-warning.svg'
+import fieldMenuIcon from './assets/field-menu.svg'
+import fieldMenuNextIcon from './assets/field-menu-next.svg'
+import searchIcon from './assets/field-search.svg'
+import searchClearIcon from './assets/field-search-clear.svg'
+import sortIcon from './assets/field-sort.svg'
 
 const store = useFieldsStore()
 const fieldTabs = [
@@ -33,12 +39,90 @@ const fieldTabs = [
 const activeTab = toRef(store, 'activeTab')
 const compactTabs = useMediaQuery('(max-width: 900px)')
 const deleteInActionPanel = toRef(() => activeTab.value === 'fields-2')
+const searchControl = useTemplateRef('searchControl')
+const searchQuery = computed({
+  get: () => store.searchQueryByTab[activeTab.value],
+  set: (query) => { store.searchQueryByTab[activeTab.value] = query },
+})
+const sortColumns = [
+  { id: 'label', title: 'Название объекта', filterable: true, sort: new Intl.Collator('ru-RU', { numeric: true }).compare },
+  { id: 'officialArea', title: 'Официальная, га' },
+  { id: 'soilMoisture', title: 'Пенетрометры' },
+  { id: 'mappedArea', title: 'Расчётная, га' },
+]
+const fieldTable = createDataTable({ locale: 'ru-RU', firstSortOrder: 'desc', mandate: true })
+fieldTable.columns.onboard(sortColumns.map((column) => ({ ...column, sortable: true })))
+const { sortedItems: visibleFields, sort } = fieldTable
+const activeSort = toRef(() => sort.columns.value[0])
+
+watch(() => store.fields.map((field) => ({ ...field, label: formatFieldLabel(field) })), (fields) => {
+  fieldTable.clear()
+  fieldTable.onboard(fields.map((field) => ({ id: field.id, value: field })))
+}, { immediate: true })
+watch(() => searchQuery.value.trim(), fieldTable.search, { immediate: true })
+watch(activeTab, (tab) => {
+  const { key, direction } = store.sortByTab[tab]
+  sort.reset()
+  sort.toggle(key)
+  if (direction === 'asc') sort.toggle(key)
+}, { immediate: true })
+
+const visibleFieldIds = computed(() => new Set(visibleFields.value.map(({ id }) => id)))
+const visibleSelectedIds = computed(() => store.selectedIds.filter((id) => visibleFieldIds.value.has(id)))
 const selectedCount = toRef(() => store.selectedIds.length)
 const hoveredFieldId = shallowRef()
 const assignmentOpen = shallowRef(false)
 const deleteOpen = shallowRef(false)
+const deleteIds = shallowRef([])
 const assignmentResult = shallowRef(null)
+const editedFieldIds = shallowReactive({ fields: undefined, 'fields-2': undefined })
+const editedFields = toRef(() => fieldTabs.map(({ value }) => ({
+  tab: value,
+  field: store.fields.find(({ id }) => id === editedFieldIds[value]),
+})).filter(({ field }) => field))
+const editingActiveTab = toRef(() => editedFields.value.some(({ tab }) => tab === activeTab.value))
+const fieldMap = useTemplateRef('fieldMap')
 const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 }).format
+
+function toggleSort(key) {
+  sort.toggle(key)
+  store.sortByTab[activeTab.value] = activeSort.value
+}
+
+function focusField(fieldId) {
+  if (!editingActiveTab.value) fieldMap.value?.focusField(fieldId)
+}
+
+function focusSearch() {
+  toElement(searchControl.value)?.focus()
+}
+
+function clearSearch() {
+  searchQuery.value = ''
+  focusSearch()
+}
+
+function setVisibleSelectedIds(ids) {
+  const hiddenSelectedIds = store.selectedIds.filter((id) => !visibleFieldIds.value.has(id))
+  store.setSelectedIds([...hiddenSelectedIds, ...ids])
+}
+
+function askToDelete(ids) {
+  deleteIds.value = [...ids]
+  deleteOpen.value = true
+}
+
+function closeFieldDetails(tab, fieldId) {
+  editedFieldIds[tab] = undefined
+  nextTick(() => {
+    if (tab === activeTab.value) document.querySelector(`[data-field-menu="${fieldId}"]`)?.focus({ preventScroll: true })
+  })
+}
+
+function finishFieldSave(tab, fieldId) {
+  closeFieldDetails(tab, fieldId)
+  assignmentResult.value = { message: 'Изменения сохранены', failedFields: [], tab }
+}
 </script>
 
 <template>
@@ -80,9 +164,16 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
         <main class="field-list" aria-labelledby="page-title">
           <div class="list-heading">
             <h1 id="page-title">Список полей</h1>
+            <Input.Root v-model="searchQuery" class="field-search" role="search" type="search" label="Поиск полей" @click="focusSearch">
+              <img :src="searchIcon" alt="" />
+              <Input.Control ref="searchControl" placeholder="Найти" autocomplete="off" @keydown.esc.prevent="clearSearch" />
+              <Button.Root v-if="searchQuery" class="icon-button field-search-clear" aria-label="Очистить поиск" @click.stop="clearSearch">
+                <img :src="searchClearIcon" alt="" />
+              </Button.Root>
+            </Input.Root>
             <div class="list-actions">
               <Button.Root v-if="!deleteInActionPanel" class="list-button button-danger"
-                :disabled="!selectedCount" @click="deleteOpen = true">
+                :disabled="!selectedCount" @click="askToDelete(store.selectedIds)">
                 <img :src="deleteFieldIcon" alt="" />
                 <span>Удалить<span v-if="selectedCount">({{ selectedCount }})</span></span>
               </Button.Root>
@@ -98,46 +189,71 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
             </div>
           </div>
 
-          <Checkbox.Group :model-value="store.selectedIds" class="table-scroll" @update:model-value="store.setSelectedIds">
+          <Checkbox.Group :model-value="visibleSelectedIds" class="table-scroll" @update:model-value="setVisibleSelectedIds">
             <table>
               <thead>
                 <tr>
                   <th scope="col" class="selection-cell">
-                    <Checkbox.SelectAll class="field-checkbox" label="Выбрать все поля" :disabled="!store.fields.length">
+                    <Checkbox.SelectAll class="field-checkbox" :label="searchQuery.trim() ? 'Выбрать все найденные поля' : 'Выбрать все поля'"
+                      :disabled="!visibleFields.length">
                       <Checkbox.Indicator v-slot="{ isMixed }">{{ isMixed ? '−' : '✓' }}</Checkbox.Indicator>
                     </Checkbox.SelectAll>
                   </th>
-                  <th scope="col">Название объекта</th>
-                  <th scope="col">Официальная, га</th>
-                  <th scope="col">Пенетрометры</th>
-                  <th scope="col">Расчётная, га</th>
+                  <th v-for="column in sortColumns" :key="column.id" scope="col" class="sortable-column"
+                    :aria-sort="activeSort?.key === column.id ? (activeSort.direction === 'asc' ? 'ascending' : 'descending') : undefined">
+                    <Button.Root class="column-sort" @click="toggleSort(column.id)">
+                      <span class="column-title" :title="column.title">{{ column.title }}</span>
+                      <img v-if="activeSort?.key === column.id" :src="sortIcon" class="column-sort-icon"
+                        :class="{ 'column-sort-icon-ascending': activeSort.direction === 'asc' }" alt="" />
+                    </Button.Root>
+                  </th>
+                  <th scope="col" class="row-actions-cell" aria-label="Действия с полем"></th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="field in store.fields" :key="field.id"
+                <tr v-for="field in visibleFields" :key="field.id"
                   :class="{
                     'field-selected': store.selectedIds.includes(field.id),
                     'field-hovered': hoveredFieldId === field.id,
                     'field-assignment-error': store.failedSelectedIds.includes(field.id),
+                    'field-row-focusable': !editingActiveTab,
                   }"
-                  @mouseenter="hoveredFieldId = field.id" @mouseleave="hoveredFieldId = undefined">
+                  @mouseenter="hoveredFieldId = field.id" @mouseleave="hoveredFieldId = undefined" @click="focusField(field.id)">
                   <td class="selection-cell">
-                    <Checkbox.Root :value="field.id" class="field-checkbox" :label="field.name">
+                    <Checkbox.Root :value="field.id" class="field-checkbox" :label="field.name" @click.stop>
                       <Checkbox.Indicator>✓</Checkbox.Indicator>
                     </Checkbox.Root>
                   </td>
                   <th scope="row">
-                    <span class="field-name">
+                    <Button.Root class="field-name" :disabled="editingActiveTab" :aria-label="`Показать на карте ${field.label}`"
+                      @click.stop="focusField(field.id)">
                       <i class="color-dot" :style="{ backgroundColor: field.color }"></i>
-                      {{ field.name }}
-                    </span>
+                      <span class="field-name-text" :title="field.label">{{ field.label }}</span>
+                    </Button.Root>
                   </th>
                   <td>{{ field.officialArea == null ? '—' : formatArea(field.officialArea) }}</td>
                   <td>{{ formatMoisture(field.soilMoisture) }}</td>
                   <td>{{ formatArea(field.mappedArea) }}</td>
+                  <td class="row-actions-cell" @click.stop>
+                    <Menu.Root>
+                      <Menu.Activator as="button" class="icon-button field-menu-trigger" :data-field-menu="field.id"
+                        :aria-label="`Действия с полем ${field.name}`">
+                        <img :src="fieldMenuIcon" alt="" />
+                      </Menu.Activator>
+                      <Menu.Content class="field-row-menu" position-area="bottom span-left" position-try="flip-block">
+                        <Menu.Item as="button" type="button" class="field-menu-item" @keydown.enter.space.stop
+                          @click="editedFieldIds[activeTab] = field.id">Назначить культуру и СКВДУ id</Menu.Item>
+                        <Menu.Item class="field-menu-item" disabled title="У поля доступен один контур">
+                          Версия поля <img :src="fieldMenuNextIcon" alt="" />
+                        </Menu.Item>
+                        <Menu.Item as="button" type="button" class="field-menu-item field-menu-delete" @keydown.enter.space.stop
+                          @click="askToDelete([field.id])">Удалить</Menu.Item>
+                      </Menu.Content>
+                    </Menu.Root>
+                  </td>
                 </tr>
-                <tr v-if="!store.fields.length">
-                  <td colspan="5" class="empty-fields">В списке пока нет полей</td>
+                <tr v-if="!visibleFields.length">
+                  <td colspan="6" class="empty-fields">{{ store.fields.length ? 'Поля не найдены' : 'В списке пока нет полей' }}</td>
                 </tr>
               </tbody>
             </table>
@@ -147,7 +263,7 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
             <div v-if="selectedCount" class="action-panel" :class="{ 'action-panel-with-delete': deleteInActionPanel }"
               aria-label="Действия с выбранными полями">
               <template v-if="deleteInActionPanel">
-                <Button.Root class="delete-action" @click="deleteOpen = true">
+                <Button.Root class="delete-action" @click="askToDelete(store.selectedIds)">
                   <img :src="actionDeleteIcon" alt="" />
                   Удалить
                 </Button.Root>
@@ -164,7 +280,10 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
             </div>
           </Transition>
         </main>
-        <FieldMap v-model:hovered-id="hoveredFieldId" />
+        <FieldMap v-show="!editingActiveTab" ref="fieldMap" v-model:hovered-id="hoveredFieldId" />
+        <FieldDetails v-for="{ tab, field } in editedFields" v-show="tab === activeTab" :key="`${tab}-${field.id}`" :field="field"
+          @close="closeFieldDetails(tab, field.id)"
+          @saved="finishFieldSave(tab, field.id)" />
       </Tabs.Panel>
       <Tabs.Panel :value="deleteInActionPanel ? 'fields' : 'fields-2'" />
     </Tabs.Root>
@@ -179,17 +298,17 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
           </AlertDialog.Close>
         </div>
         <AlertDialog.Description class="delete-description">
-          Вы уверены, что хотите переместить в корзину {{ selectedCount }} {{ selectedCount === 1 ? 'поле' : 'поля' }}?
+          Вы уверены, что хотите переместить в корзину {{ deleteIds.length }} {{ deleteIds.length === 1 ? 'поле' : 'поля' }}?
         </AlertDialog.Description>
         <div class="delete-warning">
-          Тестов влажности: {{ selectedCount }}
+          Тестов влажности: {{ deleteIds.length }}
           <img :src="deleteWarningIcon" alt="" />
         </div>
         <div class="delete-dialog-actions">
           <AlertDialog.Cancel class="button button-outline">
             Закрыть <img :src="lightChevron" alt="" />
           </AlertDialog.Cancel>
-          <AlertDialog.Action class="list-button button-danger" @action="store.moveSelectedToTrash()">
+          <AlertDialog.Action class="list-button button-danger" @action="store.moveSelectedToTrash(deleteIds)">
             <img :src="deleteFieldIcon" alt="" />
             В корзину
             <img :src="lightChevron" alt="" />

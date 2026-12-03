@@ -5,6 +5,7 @@ import { Button, Popover, Select } from '@vuetify/v0/components'
 import calendarIcon from './assets/calendar-date.svg'
 import activeCalendarIcon from './assets/calendar-date-active.svg'
 import clearDateIcon from './assets/clear-date.svg'
+import compactCalendarIcon from './assets/rotation-calendar.svg'
 import closeIcon from './assets/calendar-close.svg'
 import previousIcon from './assets/calendar-previous.svg'
 import nextIcon from './assets/calendar-next.svg'
@@ -16,6 +17,8 @@ const props = defineProps({
   max: String,
   required: Boolean,
   alignEnd: Boolean,
+  compact: Boolean,
+  errorId: String,
 })
 
 const date = defineModel({ type: String, required: true })
@@ -94,13 +97,16 @@ function selectDay(day) {
 </script>
 
 <template>
-  <div class="date-field">
+  <div class="date-field" :class="{ 'date-field-compact': compact, 'date-field-invalid': errorId }">
     <label :id="`${id}-label`" :for="id">{{ label }}{{ required ? ' *' : '' }}</label>
     <Popover.Root v-model="isOpen" :position-area="alignEnd ? 'bottom span-left' : 'bottom span-right'" position-try="flip-block">
       <Popover.Activator :id="id" class="date-trigger" aria-haspopup="dialog"
-        :aria-labelledby="`${id}-label ${id}-value`">
-        <span :id="`${id}-value`">{{ date ? displayDate(date) : 'дд.мм.гггг' }}</span>
-        <img :src="isOpen ? activeCalendarIcon : calendarIcon" alt="" />
+        :aria-labelledby="`${id}-label ${id}-value`" :aria-invalid="errorId ? 'true' : undefined"
+        :aria-describedby="errorId">
+        <span :id="`${id}-value`" :class="{ 'date-placeholder': compact && !date }">
+          {{ compact ? date || 'YYYY-MM-DD' : date ? displayDate(date) : 'дд.мм.гггг' }}
+        </span>
+        <img :src="compact ? compactCalendarIcon : isOpen ? activeCalendarIcon : calendarIcon" alt="" />
       </Popover.Activator>
 
       <Popover.Content class="date-picker" :class="{ 'align-end': alignEnd }" role="dialog" :aria-label="label">
@@ -159,9 +165,11 @@ function selectDay(day) {
             </button>
           </template>
         </div>
+        <Button.Root v-if="compact && date" class="calendar-clear"
+          @click="date = ''; isOpen = false">Очистить дату</Button.Root>
       </Popover.Content>
     </Popover.Root>
-    <Button.Root v-if="date" class="icon-button clear-date" :aria-label="`Очистить: ${label.toLowerCase()}`" @click="date = ''">
+    <Button.Root v-if="date && !compact" class="icon-button clear-date" :aria-label="`Очистить: ${label.toLowerCase()}`" @click="date = ''">
       <img :src="clearDateIcon" alt="" />
     </Button.Root>
   </div>
@@ -202,6 +210,12 @@ function selectDay(day) {
   text-align: left;
 }
 .date-field :deep(.clear-date) { flex: 0 0 32px; height: 30px; margin-right: 4px; }
+.date-field-compact { width: min(100%, 138px); }
+.date-field-compact label { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.date-field-compact .date-trigger { height: 30px; padding: 0 10px; background: transparent; white-space: nowrap; }
+.date-field-invalid { border-color: #f97066; }
+.date-placeholder { color: #98a2b3; }
+.calendar-clear { margin-top: 8px; padding: 4px 0; border: 0; background: none; color: #475467; }
 .date-picker {
   justify-self: start;
   width: min(335px, calc(100vw - 32px));

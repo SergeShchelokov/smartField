@@ -24,9 +24,9 @@ const reportHref = toRef(() => {
 watch(() => props.result, (result) => {
   if (!result) return
 
-  const { assignedCount, failedFields, tab } = result
+  const { assignedCount, failedFields, message, tab } = result
   const notices = []
-  if (assignedCount) notices.push({ id: ++nextNoticeId, count: assignedCount, isError: false })
+  if (assignedCount || message) notices.push({ id: ++nextNoticeId, count: assignedCount, message, isError: false })
   if (failedFields.length) notices.push({ id: ++nextNoticeId, count: failedFields.length, isError: true })
   const current = noticesByTab.value
   noticesByTab.value = {

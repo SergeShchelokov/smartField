@@ -41,6 +41,7 @@ if (props.measure) {
       @dismiss="emit('dismiss')">
       <img :src="notice.isError ? errorIcon : successIcon" alt="" />
       <Snackbar.Content v-if="notice.isError">Ошибка назначения культуры и даты для полей: {{ notice.count }}</Snackbar.Content>
+      <Snackbar.Content v-else-if="notice.message">{{ notice.message }}</Snackbar.Content>
       <Snackbar.Content v-else>Культура назначена на {{ notice.count }} {{ fieldWords[plural.select(notice.count)] }}</Snackbar.Content>
       <Snackbar.Close class="toast-close" :tabindex="behind ? -1 : 0"
         :aria-label="notice.isError ? 'Закрыть уведомление об ошибке' : 'Закрыть уведомление об успехе'">Закрыть</Snackbar.Close>

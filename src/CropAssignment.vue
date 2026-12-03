@@ -1,11 +1,11 @@
 <script setup>
 import { shallowRef, toRef, watch } from 'vue'
 import { useDelay } from '@vuetify/v0'
-import { Dialog, Progress, Select } from '@vuetify/v0/components'
+import { Dialog, Progress } from '@vuetify/v0/components'
+import CropSelect from './CropSelect.vue'
 import DateField from './DateField.vue'
-import { crops, useFieldsStore } from './stores/fields.js'
+import { useFieldsStore } from './stores/fields.js'
 import closeIcon from './assets/drawer-close.svg'
-import chevronIcon from './assets/select-chevron.svg'
 import spinner from './assets/spinner.svg'
 
 const open = defineModel({ type: Boolean, required: true })
@@ -68,24 +68,7 @@ async function save() {
             <DateField id="harvest-date" v-model="harvestDate" label="Дата уборки" :min="plantingDate || undefined" required align-end />
           </div>
 
-          <Select.Root v-model="cropId" mandatory>
-            <Select.Activator class="crop-select" aria-label="Культура">
-              <Select.Value v-slot="{ selectedValue }">
-                <template v-for="crop in crops" :key="crop.id">
-                  <span v-if="crop.id === selectedValue" class="crop-label">
-                    <i class="color-dot" :style="{ backgroundColor: crop.color }"></i>{{ crop.name }}
-                  </span>
-                </template>
-              </Select.Value>
-              <Select.Placeholder>Выберите культуру</Select.Placeholder>
-              <img class="select-chevron" :src="chevronIcon" alt="" />
-            </Select.Activator>
-            <Select.Content class="crop-options">
-              <Select.Item v-for="crop in crops" :id="crop.id" :key="crop.id" :value="crop.id" class="crop-option">
-                <i class="color-dot" :style="{ backgroundColor: crop.color }"></i>{{ crop.name }}
-              </Select.Item>
-            </Select.Content>
-          </Select.Root>
+          <CropSelect v-model="cropId" />
         </div>
 
         <footer class="assignment-footer">

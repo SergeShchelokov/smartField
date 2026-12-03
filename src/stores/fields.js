@@ -20,12 +20,17 @@ const unassignedFields = [
   { soilMoisture: 0.186, color: '#F04438' },
   { soilMoisture: 0.279, color: '#79B279' },
 ]
+const officialAreaFactors = [1, 0.95, 1.05]
 
 function createFields() {
   return fieldBoundaries.features.map(({ id, properties, geometry }, index) => {
     const { name, osmWayId, areaHa } = properties
-    const field = { id, name, osmWayId, boundary: geometry, officialArea: null, mappedArea: areaHa }
     const unassigned = unassignedFields[index]
+    const officialArea = Number((areaHa * officialAreaFactors[index % officialAreaFactors.length]).toFixed(3))
+    const field = {
+      id, name, osmWayId, boundary: geometry, officialArea, mappedArea: areaHa,
+      baseColor: unassigned?.color ?? '#98A2B3',
+    }
     if (unassigned) return { ...field, ...unassigned, assignment: null }
 
     const seed = index - unassignedFields.length
@@ -41,9 +46,37 @@ function createFields() {
   })
 }
 
+export function fieldAssignments(field) {
+  return field.assignment ? [field.assignment, ...(field.cropHistory ?? [])] : []
+}
+
+function isCalendarDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+export function getAssignmentError({ cropId, plantingDate, harvestDate }, history = []) {
+  const start = plantingDate || harvestDate
+  const end = harvestDate || plantingDate
+  if (!isCalendarDate(start) || !isCalendarDate(end)) return 'dates'
+  if (end < start) return 'order'
+  if (history.some((row) => start <= (row.harvestDate || row.plantingDate) &&
+    (row.plantingDate || row.harvestDate) <= end)) return 'overlap'
+  return crops.some(({ id }) => id === cropId) ? null : 'crop'
+}
+
+function setFieldAssignments(field, [assignment = null, ...history]) {
+  field.assignment = assignment
+  field.cropHistory = history
+  field.color = crops.find(({ id }) => id === assignment?.cropId)?.color ?? field.baseColor
+}
+
 export const useFieldsStore = defineStore('fields', {
   state: () => ({
     activeTab: 'fields',
+    searchQueryByTab: { fields: '', 'fields-2': '' },
+    sortByTab: { fields: { key: 'label', direction: 'desc' }, 'fields-2': { key: 'label', direction: 'desc' } },
     selectedIdsByTab: { fields: [], 'fields-2': [] },
     failedAssignmentIdsByTab: { fields: [], 'fields-2': [] },
     trashedFields: [],
@@ -58,36 +91,42 @@ export const useFieldsStore = defineStore('fields', {
       this.selectedIdsByTab[tab] = ids
       this.failedAssignmentIdsByTab[tab] = this.failedAssignmentIdsByTab[tab].filter((id) => ids.includes(id))
     },
-    moveSelectedToTrash() {
-      if (!this.selectedIds.length) return
+    moveSelectedToTrash(fieldIds = this.selectedIds) {
+      if (!fieldIds.length) return
 
-      const selectedIds = new Set(this.selectedIds)
+      const selectedIds = new Set(fieldIds)
       this.trashedFields.push(...this.fields.filter(({ id }) => selectedIds.has(id)))
       this.fields = this.fields.filter(({ id }) => !selectedIds.has(id))
       for (const tab of Object.keys(this.selectedIdsByTab)) {
         this.setSelectedIds(this.selectedIdsByTab[tab].filter((id) => !selectedIds.has(id)), tab)
       }
     },
+    saveFieldDetails(fieldId, { assignments, hardwareId }) {
+      const field = this.fields.find(({ id }) => id === fieldId)
+      if (!field || assignments.some((row, index) => getAssignmentError(row, assignments.slice(0, index)))) return false
+
+      const nextHardwareId = hardwareId.trim()
+      setFieldAssignments(field, assignments.map((row) => ({ ...row })))
+      field.hardwareId = nextHardwareId
+      return true
+    },
     assignCrop(fieldIds, { cropId, plantingDate, harvestDate }, tab = this.activeTab) {
-      const crop = crops.find(({ id }) => id === cropId)
+      const assignment = { cropId, plantingDate, harvestDate }
       const failedFields = []
       const assignedIds = new Set()
-      if (!crop || !harvestDate || (plantingDate && harvestDate < plantingDate)) {
+      if (!harvestDate || getAssignmentError(assignment)) {
         return { assignedCount: 0, failedFields }
       }
 
       const fields = this.fields.filter((field) => fieldIds.includes(field.id))
       for (const field of fields) {
-        const previous = field.assignment
-        if (previous &&
-          (plantingDate || harvestDate) <= previous.harvestDate &&
-          (previous.plantingDate || previous.harvestDate) <= harvestDate) {
+        const history = fieldAssignments(field)
+        if (getAssignmentError(assignment, history)) {
           failedFields.push(field)
           continue
         }
 
-        field.assignment = { cropId, plantingDate, harvestDate }
-        field.color = crop.color
+        setFieldAssignments(field, [{ ...assignment }, ...history])
         assignedIds.add(field.id)
       }
       const remainingIds = this.selectedIdsByTab[tab].filter((id) => !assignedIds.has(id))
@@ -100,4 +139,9 @@ export const useFieldsStore = defineStore('fields', {
 
 export function formatArea(value) {
   return value.toLocaleString('ru-RU', { minimumFractionDigits: 1 })
+}
+
+export function formatFieldLabel(field) {
+  const crop = crops.find(({ id }) => id === field.assignment?.cropId)
+  return `${crop?.name ?? 'Без культуры'}, ${field.name}`
 }

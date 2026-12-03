@@ -1,10 +1,10 @@
 <script setup>
 import { onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watchEffect } from 'vue'
-import { useResizeObserver } from '@vuetify/v0'
+import { usePrefersReducedMotion, useResizeObserver } from '@vuetify/v0'
 import { Button } from '@vuetify/v0/components'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { formatArea, useFieldsStore } from './stores/fields.js'
+import { formatArea, formatFieldLabel, useFieldsStore } from './stores/fields.js'
 import layersIcon from './assets/map-layers.svg'
 import zoomInIcon from './assets/zoom-in.svg'
 import zoomOutIcon from './assets/zoom-out.svg'
@@ -12,6 +12,7 @@ import zoomOutIcon from './assets/zoom-out.svg'
 const hoveredId = defineModel('hoveredId', { type: Number })
 const store = useFieldsStore()
 const container = useTemplateRef('mapCanvas')
+const { matches: prefersReducedMotion } = usePrefersReducedMotion()
 const ready = shallowRef(false)
 const tilesUnavailable = shallowRef(false)
 const regionCenter = [45.18, 39.28]
@@ -28,6 +29,16 @@ function resetView() {
   else map.setView(regionCenter, 13, { animate: false })
   ready.value = true
 }
+
+function focusField(fieldId) {
+  const polygon = polygons.get(fieldId)?.polygon
+  if (!map || !polygon || !container.value?.clientWidth || !container.value.clientHeight) return
+
+  if (!ready.value) resetView()
+  map.flyToBounds(polygon.getBounds(), { padding: [40, 40], maxZoom: 16, duration: 0.65, animate: !prefersReducedMotion.value })
+}
+
+defineExpose({ focusField })
 
 useResizeObserver(container, ([entry]) => {
   if (!map || !entry.contentRect.width || !entry.contentRect.height) return
@@ -53,7 +64,6 @@ onMounted(() => {
     const label = document.createElement('span')
     const name = document.createElement('span')
     const area = document.createElement('span')
-    name.textContent = field.name
     area.textContent = `${formatArea(field.mappedArea)} га`
     label.append(name, area)
 
@@ -65,12 +75,12 @@ onMounted(() => {
       },
     })
     polygon.bindTooltip(label, { direction: 'center', className: 'field-label' })
-    polygons.set(field.id, polygon)
+    polygons.set(field.id, { polygon, name })
   }
   resetView()
 
   watchEffect(() => {
-    for (const [id, polygon] of polygons) {
+    for (const [id, { polygon, name }] of polygons) {
       const field = store.fields.find((field) => field.id === id)
       if (!field) {
         fieldLayer.removeLayer(polygon)
@@ -78,6 +88,8 @@ onMounted(() => {
         continue
       }
 
+      const label = formatFieldLabel(field)
+      if (name.textContent !== label) name.textContent = label
       const selected = store.selectedIds.includes(id)
       const hovered = hoveredId.value === id
       polygon.setStyle({
