@@ -6,7 +6,7 @@ import { crops, useFieldsStore } from '../src/stores/fields.js'
 test('assigns a crop and clears the selection in the tab that started the save', () => {
   const store = useFieldsStore(createPinia())
   const tab = store.activeTab
-  const fields = store.visibleFields
+  const fields = store.fields.filter(({ assignment }) => !assignment)
   const fieldIds = fields.map(({ id }) => id)
   store.selectedIdsByTab[tab] = fieldIds
   store.activeTab = 'fields-2'
@@ -33,14 +33,12 @@ test('requires a harvest date and preserves unselected fields', () => {
   assert.equal(store.fields[1].assignment, null)
 })
 
-test('reports ten overlapping assignments out of the 23 fields in the second tab', () => {
+test('reports ten overlapping assignments out of the 23 fields in the first tab', () => {
   const store = useFieldsStore(createPinia())
-  assert.equal(store.visibleFields.length, 3)
-  store.activeTab = 'fields-2'
-  assert.equal(store.visibleFields.length, 23)
-  assert.equal(new Set(store.visibleFields.map(({ name }) => name)).size, 23)
+  assert.equal(store.fields.length, 23)
+  assert.equal(new Set(store.fields.map(({ name }) => name)).size, 23)
 
-  const fields = store.visibleFields
+  const fields = store.fields
   const before = fields.map(({ assignment, color }) => ({ assignment, color }))
   store.selectedIdsByTab[store.activeTab] = fields.map(({ id }) => id)
   const assignment = { cropId: 'sunflower', plantingDate: '', harvestDate: '2026-12-15' }
@@ -74,7 +72,8 @@ test('moves selected fields to the trash and removes them from both selections',
   store.moveSelectedToTrash()
 
   assert.deepEqual(store.trashedFields, [selectedField])
-  assert.deepEqual(store.visibleFields.map(({ id }) => id), [17, 36])
+  assert.equal(store.fields.length, 22)
+  assert.equal(store.fields.some(({ id }) => id === selectedField.id), false)
   assert.deepEqual(store.selectedIds, [])
   store.activeTab = 'fields-2'
   assert.deepEqual(store.selectedIds, [36])

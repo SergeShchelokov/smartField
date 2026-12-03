@@ -1,38 +1,44 @@
 <script setup>
 import { shallowRef, toRef, useTemplateRef, watch } from 'vue'
-import { useDelay } from '@vuetify/v0'
-import { Dialog, Snackbar } from '@vuetify/v0/components'
-import successIcon from './assets/success.svg'
-import errorIcon from './assets/assignment-error.svg'
+import { Dialog } from '@vuetify/v0/components'
+import AssignmentNotices from './AssignmentNotices.vue'
 import closeIcon from './assets/assignment-error-close.svg'
 import divider from './assets/assignment-error-divider.svg'
 import downloadIcon from './assets/assignment-error-download.svg'
 
-const props = defineProps({ result: Object })
+const props = defineProps({
+  result: Object,
+  activeTab: { type: String, required: true },
+})
 const noticesHost = useTemplateRef('noticesHost')
-const savedCount = shallowRef(0)
 const errorsOpen = shallowRef(false)
-const errorVisible = shallowRef(false)
+const noticesByTab = shallowRef({ fields: [], 'fields-2': [] })
+let nextNoticeId = 0
 const failedFields = toRef(() => props.result?.failedFields ?? [])
-const plural = new Intl.PluralRules('ru')
-const fieldWords = { one: 'поле', few: 'поля', many: 'полей', other: 'поля' }
 const reportHref = toRef(() => {
   const names = failedFields.value.map(({ name }) => name).join('\n')
   return 'data:text/plain;charset=utf-8,' + encodeURIComponent(names)
 })
-const toastDelay = useDelay(() => { savedCount.value = 0 }, { openDelay: 8000 })
-
 watch(() => props.result, (result) => {
-  toastDelay.stop()
-  savedCount.value = result?.assignedCount ?? 0
-  errorVisible.value = Boolean(failedFields.value.length)
-  errorsOpen.value = errorVisible.value
-  if (savedCount.value) toastDelay.start(true)
-}, { immediate: true })
+  if (!result) return
 
-function dismissSuccess() {
-  toastDelay.stop()
-  savedCount.value = 0
+  const { assignedCount, failedFields, tab } = result
+  const notices = []
+  if (assignedCount) notices.push({ id: ++nextNoticeId, count: assignedCount, isError: false })
+  if (failedFields.length) notices.push({ id: ++nextNoticeId, count: failedFields.length, isError: true })
+  const current = noticesByTab.value
+  noticesByTab.value = {
+    ...current,
+    [tab]: tab === 'fields' ? [...notices.reverse(), ...current[tab]] : notices,
+  }
+  errorsOpen.value = tab === props.activeTab && failedFields.length > 0
+})
+
+watch(() => props.activeTab, () => { errorsOpen.value = false })
+
+function dismissNotice(tab, id) {
+  const current = noticesByTab.value
+  noticesByTab.value = { ...current, [tab]: current[tab].filter((notice) => notice.id !== id) }
 }
 </script>
 
@@ -72,22 +78,7 @@ function dismissSuccess() {
   </Dialog.Root>
 
   <Teleport :to="noticesHost ?? 'body'" :disabled="!errorsOpen || !noticesHost">
-    <div class="assignment-notices">
-      <Transition name="assignment-notice">
-        <Snackbar.Root v-if="savedCount" class="success-toast" @dismiss="dismissSuccess"
-          @mouseenter="toastDelay.pause()" @mouseleave="toastDelay.resume()">
-          <img :src="successIcon" alt="" />
-          <Snackbar.Content>Культура назначена на {{ savedCount }} {{ fieldWords[plural.select(savedCount)] }}</Snackbar.Content>
-          <Snackbar.Close class="toast-close" aria-label="Закрыть уведомление об успехе">Закрыть</Snackbar.Close>
-        </Snackbar.Root>
-      </Transition>
-      <Transition name="assignment-notice">
-        <Snackbar.Root v-if="errorVisible" class="error-toast" urgent @dismiss="errorVisible = false">
-          <img :src="errorIcon" alt="" />
-          <Snackbar.Content>Ошибка назначения культуры и даты для полей: {{ failedFields.length }}</Snackbar.Content>
-          <Snackbar.Close class="toast-close" aria-label="Закрыть уведомление об ошибке">Закрыть</Snackbar.Close>
-        </Snackbar.Root>
-      </Transition>
-    </div>
+    <AssignmentNotices v-for="(notices, tab) in noticesByTab" :key="tab" :notices="notices"
+      :active="tab === activeTab" :stacked="tab === 'fields'" @dismiss="dismissNotice(tab, $event)" />
   </Teleport>
 </template>

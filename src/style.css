@@ -120,7 +120,7 @@ img { display: block; }
 .sidebar-settings { margin-top: auto; }
 .fields-panel { display: grid; grid-template-columns: minmax(0, 53fr) minmax(0, 47fr); min-width: 0; min-height: 0; }
 .fields-panel[hidden] { display: none; }
-.field-list { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+.field-list { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: clip; border-right: 1px solid var(--line); }
 .list-heading {
   display: flex;
   flex: none;
@@ -209,9 +209,10 @@ tbody th { font-weight: 400; }
 
 .color-dot { display: inline-block; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; }
 .action-panel {
+  --action-panel-offset: 20px;
   position: absolute;
   z-index: 2;
-  bottom: 20px;
+  bottom: var(--action-panel-offset);
   left: 50%;
   translate: -50% 0;
   display: flex;
@@ -228,6 +229,9 @@ tbody th { font-weight: 400; }
   box-shadow: 0 4px 9px #0004;
   white-space: nowrap;
 }
+.field-actions-enter-active, .field-actions-leave-active { transition: translate .3s cubic-bezier(.22, 1, .36, 1); }
+.field-actions-enter-from, .field-actions-leave-to { translate: -50% calc(100% + var(--action-panel-offset) + 16px); }
+.field-actions-leave-active { pointer-events: none; }
 
 .assign-action {
   min-height: 40px;
@@ -427,6 +431,9 @@ tbody th { font-weight: 400; }
   width: min(579px, calc(100% - 32px));
   pointer-events: none;
 }
+.assignment-notices[hidden], .assignment-notice-item[hidden] { display: none; }
+.assignment-notice-item { width: 100%; pointer-events: auto; }
+.assignment-notice-card { display: grid; justify-items: end; }
 .success-toast, .error-toast {
   min-height: 80px;
   display: flex;
@@ -436,7 +443,6 @@ tbody th { font-weight: 400; }
   border: 1px solid var(--green);
   border-left-width: 8px;
   border-radius: 6px;
-  pointer-events: auto;
 }
 .success-toast {
   width: min(522px, 100%);
@@ -457,6 +463,29 @@ tbody th { font-weight: 400; }
 .toast-close { margin-left: auto; padding: 6px 0; border: 0; background: transparent; color: inherit; font-weight: 600; text-transform: uppercase; }
 .assignment-notice-enter-active, .assignment-notice-leave-active { transition: opacity .25s ease; }
 .assignment-notice-enter-from, .assignment-notice-leave-to { opacity: 0; }
+.assignment-notice-leave-active { pointer-events: none; }
+.assignment-notices-stacked {
+  display: block;
+  transition: height .32s cubic-bezier(.22, 1, .36, 1);
+}
+.assignment-notices-stacked:has(> .assignment-notice-item) { pointer-events: auto; }
+.assignment-notices-stacked .assignment-notice-item {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: var(--notice-height);
+  translate: 0 calc(var(--notice-offset, 0px) + var(--notice-swipe, 0px) + var(--notice-motion, 0px));
+  scale: var(--notice-scale, 1);
+  transform-origin: bottom right;
+  transition: translate .32s cubic-bezier(.22, 1, .36, 1), scale .32s ease, opacity .25s ease;
+  touch-action: pan-x;
+  user-select: none;
+}
+.assignment-notice-item.notice-behind { overflow: clip; pointer-events: none; }
+.assignment-notice-item.notice-swiping { transition: none; }
+.stacked-notice-enter-from { --notice-motion: 100%; opacity: 0; }
+.stacked-notice-leave-to { --notice-motion: 40px; opacity: 0; }
+.assignment-notice-item.stacked-notice-leave-active { pointer-events: none; }
 
 .assignment-error-dialog {
   inset: 0;
@@ -473,9 +502,10 @@ tbody th { font-weight: 400; }
 }
 .assignment-error-dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .assignment-error-dialog::backdrop { background: rgb(16 24 40 / 24%); }
-.assignment-error-dialog:has(.assignment-notices > *) { padding-bottom: var(--assignment-notice-offset); }
+.assignment-error-dialog:has(.assignment-notices:not([hidden]) > .assignment-notice-item) { padding-bottom: var(--assignment-notice-offset); }
 .assignment-notices-host .assignment-notices { position: static; margin-left: auto; width: min(579px, 100%); }
-.assignment-notices-host .assignment-notices:has(> *) { margin-top: 16px; }
+.assignment-notices-host .assignment-notices-stacked { position: relative; inset: auto; }
+.assignment-notices-host .assignment-notices:not([hidden]):has(> .assignment-notice-item) { margin-top: 16px; }
 .assignment-error-card {
   display: flex;
   flex-direction: column;
@@ -568,10 +598,9 @@ tbody th { font-weight: 400; }
   .topbar .season, .bell { display: none; }
   .topbar { padding-right: 16px; }
   .list-heading { min-height: 64px; }
-  .field-list { padding-bottom: 68px; border-right: 0; }
+  .field-list { border-right: 0; }
   .field-list table { min-width: 450px; }
-  .action-panel { bottom: 10px; }
-  .field-list:has(.action-panel-with-delete) { padding-bottom: 108px; }
+  .action-panel { --action-panel-offset: 10px; position: fixed; z-index: 401; }
   .field-list .table-scroll { max-height: min(60dvh, 560px); }
   .field-list:has(.action-panel) .table-scroll { padding-bottom: 0; }
   .assignment-notices { right: 16px; }
@@ -582,6 +611,8 @@ tbody th { font-weight: 400; }
 @media (prefers-reduced-motion: reduce) {
   .v-enter-active, .v-leave-active { transition: none; }
   .assignment-notice-enter-active, .assignment-notice-leave-active { transition: none; }
+  .assignment-notices-stacked, .assignment-notices-stacked .assignment-notice-item { transition: none; }
+  .field-actions-enter-active, .field-actions-leave-active { transition: none; }
   .assignment-loading img { animation-duration: 2s; }
 }
 

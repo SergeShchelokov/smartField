@@ -29,7 +29,7 @@ function createAdditionalFields() {
     const area = 64 + (index * 23) % 102
 
     return {
-      id, name: `Поле № ${id} — ${name}`, tab: 'fields-2',
+      id, name: `Поле № ${id} — ${name}`,
       officialArea: area + 0.4, soilMoisture: (183 + (index * 13) % 116) / 1000, mappedArea: area - 1.2,
       color: crop.color,
       assignment: { cropId: crop.id, plantingDate: `${year}-04-15`, harvestDate: `${year}-12-31` },
@@ -63,7 +63,6 @@ export const useFieldsStore = defineStore('fields', {
   }),
   getters: {
     selectedIds: ({ activeTab, selectedIdsByTab }) => selectedIdsByTab[activeTab],
-    visibleFields: ({ activeTab, fields }) => fields.filter((field) => !field.tab || field.tab === activeTab),
   },
   actions: {
     moveSelectedToTrash() {
@@ -84,10 +83,10 @@ export const useFieldsStore = defineStore('fields', {
         return { assignedCount: 0, failedFields }
       }
 
-      const fields = this.fields.filter((field) => fieldIds.includes(field.id) && (!field.tab || field.tab === tab))
+      const fields = this.fields.filter((field) => fieldIds.includes(field.id))
       for (const field of fields) {
         const previous = field.assignment
-        if (tab === 'fields-2' && previous &&
+        if (previous &&
           (plantingDate || harvestDate) <= previous.harvestDate &&
           (previous.plantingDate || previous.harvestDate) <= harvestDate) {
           failedFields.push(field)

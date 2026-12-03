@@ -52,7 +52,7 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
       </div>
       <div class="topbar-detail topbar-area">
         <img :src="areaIcon" alt="" />
-        <span>100% <span class="muted">{{ formatArea(store.visibleFields.reduce((sum, field) => sum + field.mappedArea, 0)) }} га</span></span>
+        <span>100% <span class="muted">{{ formatArea(store.fields.reduce((sum, field) => sum + field.mappedArea, 0)) }} га</span></span>
       </div>
       <div class="topbar-detail account">
         <span>ООО «АгроПлюс»</span>
@@ -103,7 +103,7 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
               <thead>
                 <tr>
                   <th scope="col" class="selection-cell">
-                    <Checkbox.SelectAll class="field-checkbox" label="Выбрать все поля" :disabled="!store.visibleFields.length">
+                    <Checkbox.SelectAll class="field-checkbox" label="Выбрать все поля" :disabled="!store.fields.length">
                       <Checkbox.Indicator v-slot="{ isMixed }">{{ isMixed ? '−' : '✓' }}</Checkbox.Indicator>
                     </Checkbox.SelectAll>
                   </th>
@@ -114,7 +114,7 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="field in store.visibleFields" :key="field.id"
+                <tr v-for="field in store.fields" :key="field.id"
                   :class="{ 'field-selected': store.selectedIds.includes(field.id), 'field-hovered': hoveredFieldId === field.id }"
                   @mouseenter="hoveredFieldId = field.id" @mouseleave="hoveredFieldId = undefined">
                   <td class="selection-cell">
@@ -132,14 +132,14 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
                   <td>{{ formatMoisture(field.soilMoisture) }}</td>
                   <td>{{ formatArea(field.mappedArea) }}</td>
                 </tr>
-                <tr v-if="!store.visibleFields.length">
+                <tr v-if="!store.fields.length">
                   <td colspan="5" class="empty-fields">В списке пока нет полей</td>
                 </tr>
               </tbody>
             </table>
           </Checkbox.Group>
 
-          <Transition>
+          <Transition name="field-actions">
             <div v-if="selectedCount" class="action-panel" :class="{ 'action-panel-with-delete': deleteInActionPanel }"
               aria-label="Действия с выбранными полями">
               <template v-if="deleteInActionPanel">
@@ -194,6 +194,6 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
       </AlertDialog.Content>
     </AlertDialog.Root>
 
-    <AssignmentResult :result="assignmentResult" />
+    <AssignmentResult :result="assignmentResult" :active-tab="activeTab" />
   </div>
 </template>

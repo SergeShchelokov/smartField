@@ -40,7 +40,7 @@ async function save() {
   const result = store.assignCrop(fieldIds, assignment, tab)
   open.value = false
   saving.value = false
-  emit('saved', result)
+  emit('saved', { ...result, tab })
 }
 </script>
 
