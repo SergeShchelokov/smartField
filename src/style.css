@@ -153,6 +153,7 @@ img { display: block; }
 .field-display { gap: 0; padding: 0 8px; background: #f1fbef; }
 .field-add { padding-left: 16px; background: var(--green); color: white; }
 .table-scroll { flex: 1; min-height: 0; overflow: auto; }
+.table-scroll thead { position: sticky; top: 0; z-index: 1; box-shadow: 0 1px var(--line); }
 .field-list:has(.action-panel) .table-scroll { padding-bottom: 76px; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th, td {
