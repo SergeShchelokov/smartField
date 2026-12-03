@@ -98,7 +98,7 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
             </div>
           </div>
 
-          <Checkbox.Group v-model="store.selectedIdsByTab[activeTab]" class="table-scroll">
+          <Checkbox.Group :model-value="store.selectedIds" class="table-scroll" @update:model-value="store.setSelectedIds">
             <table>
               <thead>
                 <tr>
@@ -115,7 +115,11 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
               </thead>
               <tbody>
                 <tr v-for="field in store.fields" :key="field.id"
-                  :class="{ 'field-selected': store.selectedIds.includes(field.id), 'field-hovered': hoveredFieldId === field.id }"
+                  :class="{
+                    'field-selected': store.selectedIds.includes(field.id),
+                    'field-hovered': hoveredFieldId === field.id,
+                    'field-assignment-error': store.failedSelectedIds.includes(field.id),
+                  }"
                   @mouseenter="hoveredFieldId = field.id" @mouseleave="hoveredFieldId = undefined">
                   <td class="selection-cell">
                     <Checkbox.Root :value="field.id" class="field-checkbox" :label="field.name">
@@ -154,7 +158,7 @@ const formatMoisture = new Intl.NumberFormat('ru-RU', { style: 'percent', maximu
               <span class="action-selection-count" aria-live="polite">
                 Выбрано полей: <span>{{ selectedCount }}</span>
               </span>
-              <Button.Root class="icon-button" aria-label="Сбросить выбор" @click="store.selectedIdsByTab[activeTab] = []">
+              <Button.Root class="icon-button" aria-label="Сбросить выбор" @click="store.setSelectedIds([])">
                 <img :src="clearSelectionIcon" alt="" />
               </Button.Root>
             </div>

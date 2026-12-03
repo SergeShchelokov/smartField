@@ -41,6 +41,7 @@ export const useFieldsStore = defineStore('fields', {
   state: () => ({
     activeTab: 'fields',
     selectedIdsByTab: { fields: [], 'fields-2': [] },
+    failedAssignmentIdsByTab: { fields: [], 'fields-2': [] },
     trashedFields: [],
     fields: [
       {
@@ -63,8 +64,13 @@ export const useFieldsStore = defineStore('fields', {
   }),
   getters: {
     selectedIds: ({ activeTab, selectedIdsByTab }) => selectedIdsByTab[activeTab],
+    failedSelectedIds: ({ activeTab, failedAssignmentIdsByTab }) => failedAssignmentIdsByTab[activeTab],
   },
   actions: {
+    setSelectedIds(ids, tab = this.activeTab) {
+      this.selectedIdsByTab[tab] = ids
+      this.failedAssignmentIdsByTab[tab] = this.failedAssignmentIdsByTab[tab].filter((id) => ids.includes(id))
+    },
     moveSelectedToTrash() {
       if (!this.selectedIds.length) return
 
@@ -72,7 +78,7 @@ export const useFieldsStore = defineStore('fields', {
       this.trashedFields.push(...this.fields.filter(({ id }) => selectedIds.has(id)))
       this.fields = this.fields.filter(({ id }) => !selectedIds.has(id))
       for (const tab of Object.keys(this.selectedIdsByTab)) {
-        this.selectedIdsByTab[tab] = this.selectedIdsByTab[tab].filter((id) => !selectedIds.has(id))
+        this.setSelectedIds(this.selectedIdsByTab[tab].filter((id) => !selectedIds.has(id)), tab)
       }
     },
     assignCrop(fieldIds, { cropId, plantingDate, harvestDate }, tab = this.activeTab) {
@@ -97,7 +103,9 @@ export const useFieldsStore = defineStore('fields', {
         field.color = crop.color
         assignedIds.add(field.id)
       }
-      this.selectedIdsByTab[tab] = this.selectedIdsByTab[tab].filter((id) => !assignedIds.has(id))
+      const remainingIds = this.selectedIdsByTab[tab].filter((id) => !assignedIds.has(id))
+      this.selectedIdsByTab[tab] = remainingIds
+      this.failedAssignmentIdsByTab[tab] = failedFields.map(({ id }) => id).filter((id) => remainingIds.includes(id))
       return { assignedCount: assignedIds.size, failedFields }
     },
   },

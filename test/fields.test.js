@@ -46,7 +46,9 @@ test('reports ten overlapping assignments out of the 23 fields in the first tab'
 
   assert.equal(result.assignedCount, 13)
   assert.equal(result.failedFields.length, 10)
-  assert.deepEqual(store.selectedIds, result.failedFields.map(({ id }) => id))
+  const failedIds = result.failedFields.map(({ id }) => id)
+  assert.deepEqual(store.selectedIds, failedIds)
+  assert.deepEqual(store.failedSelectedIds, failedIds)
   for (const [index, field] of fields.entries()) {
     if (result.failedFields.includes(field)) {
       assert.deepEqual({ assignment: field.assignment, color: field.color }, before[index])
@@ -56,10 +58,20 @@ test('reports ten overlapping assignments out of the 23 fields in the first tab'
     }
   }
 
+  store.activeTab = 'fields-2'
+  store.setSelectedIds([failedIds[0]])
+  assert.deepEqual(store.failedSelectedIds, [])
+  store.activeTab = 'fields'
+  assert.deepEqual(store.failedSelectedIds, failedIds)
+  store.setSelectedIds(failedIds.slice(1))
+  store.setSelectedIds(failedIds)
+  assert.deepEqual(store.failedSelectedIds, failedIds.slice(1))
+
   const retry = store.assignCrop(store.selectedIds, { ...assignment, harvestDate: '2027-01-15' })
   assert.equal(retry.assignedCount, 10)
   assert.deepEqual(retry.failedFields, [])
   assert.deepEqual(store.selectedIds, [])
+  assert.deepEqual(store.failedSelectedIds, [])
 })
 
 test('moves selected fields to the trash and removes them from both selections', () => {
